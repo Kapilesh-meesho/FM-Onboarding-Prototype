@@ -507,6 +507,39 @@ account.
 Payments, Loss Management and Incentive Center are in the sidebar because the design has
 them, but they are explicitly marked out of scope rather than faked.
 
+### LM as FM: a live LM hub runs FM pickups too
+
+An active LM hub's **Edit hub details**, once expanded, ends with **Opt for LM as FM**. It
+opens a window that explains the extra income (the hub's riders pick up from sellers nearby
+between delivery runs, with their own capacity so pickups don't use the delivery allocation),
+shows the potential rate card in the hub's city (the LM as FM ceilings, as "up to" rates), and
+says the rate card is subject to the Area Manager's approval and the request to the Area
+Manager's and Cluster Head's. The captain ticks the agreement and sends it.
+
+Personal, KYC, hub and background details are already on file from the LM onboarding, so
+nothing is asked again. The request goes to the Area Manager's desk like an onboarding
+request, tagged **LM as FM**, with the hub's own code:
+
+- **Infra check**: the same nine hard gates. Max vehicle size is an input the Area Manager
+  fills in, not a review of a size the captain declared.
+- **Carting design**: FMSC and FMCDs as usual. Onboarding type is disabled: it's not a new
+  onboarding.
+- **Rate card**: no hub type or payout type to pick. Both are fixed: LM as FM, Combined.
+
+Then the Cluster Head, and BizFin above the ceiling, exactly as for an onboarding request,
+sends-back included. Once approved, the captain agrees to the FM rate card from the hub card.
+Ops then sets the hub up, following the LM to LMFM migration SOP: FM permissions, FM configs,
+LMDC to LMFM in AutoDML, the **FM pickup capacity upload the Ops team runs through
+`valmo autodmlbulkupdate`** (key `fm_pickup_capacity` or `fmPickupCapacity`, to confirm with
+the Devs), fm-mm links and seller mapping. In the prototype that's one simulator step, and the
+request lists the steps. The hub is then listed as **LM + FM**, shows its FM rate card, takes
+rate card updates like any FM hub, and the captain gets the SOP's pointers (Manage Pickup vs
+Manage Reverse Pickup, bags kept apart, one challan, convert the RHL trip). The SOP's
+migration of pending pickups and in-transit shipments, and the dashboards, are left out.
+
+An Area Manager rejection tells the captain to contact their Area Manager for any details;
+once they acknowledge it, the hub can ask again.
+
 ### How adding a hub re-enters onboarding
 
 `HB-07` states that *"Your KYC and bank details carry over automatically"*, so a second hub
@@ -960,7 +993,7 @@ build from.
 npm install && npm test
 ```
 
-**2222 assertions across 41 groups:**
+**2287 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1213,6 +1246,16 @@ npm install && npm test
    again, a new application with a new request ID and nothing filled in, the same Aadhaar, PAN,
    bank account and GSTIN verifying again; and for a live captain adding a hub, back to My Hubs
    with a note, the in-progress hub gone and their account and live hubs untouched
+42. **LM as FM**: Opt for LM as FM offered only in an active LM hub's expanded Edit hub details;
+   the window's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
+   the approvals, with Send request waiting on the tick; the request reaching the Area Manager
+   tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
+   the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
+   hub type or payout on the rate card; the Cluster Head approving to the captain; the captain
+   agreeing to the FM rate card; Ops' setup steps, the capacity upload included; the hub going
+   LM + FM with its rate card and the SOP's pointers, kept across a reload; an Area Manager
+   rejection the captain acknowledges and can ask again after; and an above-ceiling card going
+   through the Cluster Head and BizFin, sent back and repriced
 
 Six notes on how the tests drive the app:
 

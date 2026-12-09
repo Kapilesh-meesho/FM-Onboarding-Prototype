@@ -6192,13 +6192,202 @@ async function testAmRejectsApplication() {
   b.win.close();
 }
 
+/* =========================================================================
+   42. LM as FM: a live LM hub asks to run FM pickups too
+   ====================================================================== */
+
+async function testLmAsFm() {
+  section("42. LM as FM: a live LM hub asks to run FM pickups too");
+  const { win, doc, api } = await boot();
+  const A = api.actions, H = api.helpers;
+  const asAdmin = (role) => { A.logout(); devClick(doc, "as:admin"); login(doc); clickSel(doc, '[data-aprole="' + role + '"]'); };
+  const asCaptain = () => { A.logout(); devClick(doc, "as:existing"); login(doc); A.openPanel("hubs", "hubs"); };
+  const card = (id) => sel(doc, '[data-hub="' + id + '"]');
+  const cardText = (id) => card(id).textContent.replace(/\s+/g, " ");
+  const hub = (id) => api.state.hubs.filter(h => h.id === id)[0];
+  const optIn = (id) => {
+    clickSel(doc, '[data-hubedit="' + id + '"]');
+    clickSel(doc, '[data-lmfmopt="' + id + '"]');
+    setCheck(doc, "lmfm-agree", true);
+    click(doc, "lmfm-submit");
+  };
+
+  devClick(doc, "as:existing");
+  login(doc);
+  quietBell(api);
+  A.openPanel("hubs", "hubs");
+
+  /* --- the button sits in an LM hub's expanded Edit hub details --- */
+  check(!exists(doc, '[data-lmfmopt]'), "nothing shows until Edit hub details is expanded");
+  clickSel(doc, '[data-hubedit="hub-beu"]');
+  check(exists(doc, '[data-testid="lmfm-opt"]'), "an active LM hub's Edit hub details offers it");
+  eq(sel(doc, '[data-lmfmopt="hub-beu"]').textContent, "Opt for LM as FM", "as Opt for LM as FM");
+  click(doc, "he-cancel");
+  clickSel(doc, '[data-hubedit="hub-kdg"]');
+  check(!exists(doc, '[data-lmfmopt]'), "an FM hub isn't offered it");
+  click(doc, "he-cancel");
+  check(!H.canOptLmfm(hub("hub-jyp")), "nor is an inactive LM hub");
+
+  /* --- the window: the opportunity, the potential rates, the disclaimer --- */
+  clickSel(doc, '[data-hubedit="hub-beu"]');
+  clickSel(doc, '[data-lmfmopt="hub-beu"]');
+  const pop = () => sel(doc, '[data-testid="lmfm-modal"]').textContent.replace(/\s+/g, " ");
+  check(exists(doc, '[data-testid="lmfm-modal"]'), "it opens a window");
+  check(pop().indexOf("pick up parcels from sellers nearby") >= 0 && pop().indexOf("on top of what you earn") >= 0,
+        "describing the extra income from riders doing seller pickups");
+  check(pop().indexOf("Potential rate card in Bengaluru") >= 0, "with the potential rate card for the hub's city");
+  const pot = sel(doc, '[data-testid="lmfm-potential"]').textContent;
+  check(pot.indexOf("₹6.00 / shipment") >= 0 && pot.indexOf("₹6.00 / touchpoint") >= 0,
+        "at the LM as FM ceilings in Bengaluru");
+  check(sel(doc, '[data-testid="lmfm-disclaimer"]').textContent.indexOf("Subject to your Area Manager’s approval") >= 0,
+        "with the disclaimer that the rate card is subject to the Area Manager's approval");
+  check(pop().indexOf("Area Manager") >= 0 && pop().indexOf("Cluster Head approves") >= 0,
+        "and that the Area Manager and Cluster Head approve it");
+  check(disabled(doc, "lmfm-submit"), "Send request waits for the captain to agree");
+  click(doc, "lmfm-cancel");
+  check(!exists(doc, '[data-testid="lmfm-modal"]'), "Cancel closes it");
+  eq(H.lmfmStatus(hub("hub-beu")), null, "without sending anything");
+
+  clickSel(doc, '[data-lmfmopt="hub-beu"]');
+  setCheck(doc, "lmfm-agree", true);
+  check(!disabled(doc, "lmfm-submit"), "ticking the agreement opens Send request");
+  click(doc, "lmfm-submit");
+  check(!exists(doc, '[data-testid="lmfm-modal"]'), "sending closes the window");
+  const r = H.lmfmReq(hub("hub-beu"));
+  check(!!r && r.kind === "lmfm" && r.stage === "am", "the request goes to the Area Manager");
+  eq([r.hubCode, r.hubCategory, r.rate.payoutType, r.am.declaredVehicle], ["BEU", "lm_as_fm", "Combined", ""],
+     "with the hub's own code, LM as FM, a combined payout and no declared vehicle size");
+  check(exists(doc, '[data-testid="lmfm-review"]') && cardText("hub-beu").indexOf("with your Area Manager") >= 0,
+        "the hub card says it's with the Area Manager");
+  clickSel(doc, '[data-hubedit="hub-beu"]');
+  check(!exists(doc, '[data-lmfmopt]'), "and it can't be asked for twice");
+  click(doc, "he-cancel");
+
+  /* --- the Area Manager: same checklist, vehicle size entered --- */
+  asAdmin("am");
+  check(sel(doc, '[data-apopen="' + r.id + '"]').closest("tr").querySelector('[data-testid="ap-lmfm-tag"]') !== null,
+        "the Area Manager's list tags it LM as FM");
+  A.adminOpen(r.id);
+  check(exists(doc, '[data-testid="ap-lmfm-note"]'), "the context says it's a live LM hub");
+  eq([...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))].length, 9,
+     "the same nine hard gates");
+  check(exists(doc, '[data-testid="am-vehicle-input"]') && !exists(doc, "[data-vehreview]"),
+        "max vehicle size is an input, not a review of a declared size");
+  [...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))]
+    .forEach(g => clickSel(doc, '[data-gate="' + g + '"][data-val="yes"]'));
+  check(disabled(doc, "am-to-design"), "the checklist needs the vehicle size");
+  A.setMaxVehicle("2.2MT_4W_Bolero");
+  check(!disabled(doc, "am-to-design"), "and passes once it's entered");
+  click(doc, "am-to-design");
+
+  /* --- carting design: no onboarding type --- */
+  check(exists(doc, '[data-testid="am-onboarding-lmfm"]') && $(doc, "am-onboarding").disabled,
+        "onboarding type is disabled");
+  check(txt(doc).indexOf("Not applicable: existing LM hub") >= 0, "and says why");
+  type(doc, "am-fmsc", "SSY");
+  check(!disabled(doc, "am-design-validate"), "FMSC alone is enough to validate");
+  click(doc, "am-design-validate");
+  click(doc, "am-design-send");
+
+  /* --- rate card: no hub type or payout type --- */
+  check(!exists(doc, "#am-category") && !exists(doc, "#am-payout"), "hub type and payout type aren't shown");
+  check(txt(doc).indexOf("FM rate card") >= 0, "the page is the FM rate card");
+  priceAllSlabs(api, "5.50");
+  click(doc, "ap-approve");
+  eq([r.stage, r.rateEscalated], ["ch", false], "within the ceiling, it goes to the Cluster Head");
+
+  asCaptain();
+  check(cardText("hub-beu").indexOf("with your Cluster Head") >= 0, "the captain sees it moved on");
+
+  /* --- the Cluster Head approves --- */
+  asAdmin("ch");
+  A.adminOpen(r.id);
+  clickSel(doc, '[data-rating="5"]');
+  eq($(doc, "ap-approve").textContent, "Approve & send to captain →", "the Cluster Head approves it to the captain");
+  click(doc, "ap-approve");
+  eq(r.settled, "approved", "and it's approved");
+
+  /* --- the captain agrees to the FM rate card --- */
+  asCaptain();
+  check(exists(doc, '[data-testid="lmfm-agree"]'), "the captain is asked to agree to the FM rate card");
+  clickSel(doc, '[data-lmfmagree="hub-beu"]');
+  check(exists(doc, '[data-testid="lmfm-agree-page"]'), "which opens it");
+  check(sel(doc, '[data-testid="lmfm-card"]').textContent.indexOf("₹5.50 / shipment") >= 0,
+        "at the rates the Area Manager set");
+  check(disabled(doc, "lmfm-agree-go"), "agreeing needs the tick");
+  setCheck(doc, "lmfm-agree-check", true);
+  click(doc, "lmfm-agree-go");
+  eq(api.state.panel.section, "hubs", "agreeing goes back to My Hubs");
+  check(exists(doc, '[data-testid="lmfm-setup"]'), "where the hub is being set up");
+  check(devText(doc).indexOf("Ops completes FM setup") >= 0, "the simulator finishes the setup");
+  check(devText(doc).indexOf("valmo autodmlbulkupdate") >= 0 &&
+        devText(doc).indexOf("fm_pickup_capacity or fmPickupCapacity") >= 0,
+        "naming the Ops team's FM pickup capacity upload and its key");
+
+  /* --- the request shows the go-live steps --- */
+  asAdmin("am");
+  A.adminOpen(r.id);
+  const setup = () => sel(doc, '[data-testid="ap-lmfm-setup"]').textContent;
+  check(setup().indexOf("LMDC to LMFM") >= 0 && setup().indexOf("valmo autodmlbulkupdate") >= 0,
+        "the request lists the SOP's go-live steps, the capacity upload included");
+  check(setup().indexOf("Pending with Ops") >= 0, "pending with Ops");
+
+  /* --- Ops finishes: the hub is LM + FM --- */
+  asCaptain();
+  devClick(doc, "lmfm:setup:hub-beu");
+  eq(H.lmfmStatus(hub("hub-beu")), "live", "the hub goes live for FM pickups");
+  check(cardText("hub-beu").indexOf("LM + FM Captain") >= 0, "it's listed as LM + FM");
+  check(card("hub-beu").querySelector('[data-testid="hub-rate"]') !== null, "with its FM rate card");
+  eq(hub("hub-beu").category, "lm_as_fm", "as an LM as FM hub");
+  check(cardText("hub-beu").indexOf("Manage Pickup") >= 0 && cardText("hub-beu").indexOf("RHL trip") >= 0,
+        "the captain gets the SOP's pointers");
+  check(H.rateHubs().some(h => h.id === "hub-beu"), "the Area Manager can send it rate card updates");
+  check(api.reload(), "a reload keeps it");
+  clickSel(doc, '[data-lmfmdismiss="hub-beu"]');
+  check(!exists(doc, '[data-testid="lmfm-live"]'), "the pointers can be put away");
+  check(cardText("hub-beu").indexOf("LM + FM Captain") >= 0, "and the hub stays LM + FM");
+  asAdmin("am");
+  A.adminOpen(r.id);
+  check(setup().indexOf("Done on") >= 0, "the request shows the setup done");
+
+  /* --- rejected by the Area Manager: the captain is told and can ask again --- */
+  asCaptain();
+  optIn("hub-aqt");
+  check(devText(doc).indexOf("AM rejects the request") >= 0, "the simulator lets the Area Manager reject it");
+  devClick(doc, "lmfm:am-reject:hub-aqt");
+  const rej = sel(doc, '[data-testid="lmfm-rejected"]');
+  check(!!rej && rej.textContent.indexOf("Priya Sharma") >= 0 && rej.textContent.indexOf("for any details") >= 0,
+        "the captain is told, with the Area Manager to contact");
+  clickSel(doc, '[data-lmfmdismiss="hub-aqt"]');
+  eq(H.lmfmStatus(hub("hub-aqt")), null, "acknowledging it clears it");
+  check(H.canOptLmfm(hub("hub-aqt")), "and the hub can ask again");
+
+  /* --- above the ceiling: Cluster Head, then BizFin --- */
+  optIn("hub-aqt");
+  devClick(doc, "lmfm:am-over:hub-aqt");
+  const r2 = H.lmfmReq(hub("hub-aqt"));
+  eq([r2.stage, r2.rateEscalated], ["ch", true], "an above-ceiling card goes to the Cluster Head as an approval request");
+  check(devText(doc).indexOf("CH raises it to BizFin") >= 0, "who raises it to BizFin");
+  devClick(doc, "lmfm:ch-ok:hub-aqt");
+  eq(r2.stage, "central", "it's with BizFin");
+  check(cardText("hub-aqt").indexOf("VALMO’s rates team") >= 0, "the captain sees it's with the rates team");
+  devClick(doc, "lmfm:biz-back:hub-aqt");
+  eq([r2.stage, r2.revision && r2.revision.by], ["am", "BizFin"], "BizFin can send it back to the Area Manager");
+  devClick(doc, "lmfm:am-ok:hub-aqt");
+  devClick(doc, "lmfm:ch-ok:hub-aqt");
+  eq(H.lmfmStatus(hub("hub-aqt")), "agree", "repriced within the ceiling, the Cluster Head approves it");
+
+  api.stopTimers();
+  win.close();
+}
+
 /* ------------------------------------------------------------------ run --- */
 
 (async function run() {
   const t0 = Date.now();
   /* each group runs on its own — a harness error in one is reported and the
      rest still run */
-  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication];
+  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication, testLmAsFm];
   for (const g of groups) {
     try {
       await g();

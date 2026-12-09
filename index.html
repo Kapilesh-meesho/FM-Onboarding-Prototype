@@ -1665,6 +1665,16 @@ img{max-width:100%}
 .rs-hd .k{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);margin-bottom:4px;line-height:16px}
 .rs-hd b{font-size:13px;color:var(--ink);line-height:20px}
 .rate-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;line-height:16px}
+/* LM as FM: the opt-in window over My Hubs */
+.lmfm-scrim{position:fixed;inset:0;z-index:250;background:rgba(3,14,32,.45);display:flex;
+  align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
+.lmfm-pop{background:#fff;border-radius:12px;width:100%;max-width:560px;padding:24px;
+  box-shadow:0 18px 48px rgba(3,14,32,.28)}
+.lmfm-pop h3{margin:0 0 8px;font-size:17px;font-weight:700;color:var(--ink);line-height:24px}
+.lmfm-pop p{margin:0 0 16px;font-size:13px;color:var(--muted);line-height:20px}
+.lmfm-pop .cap{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);line-height:16px;margin:0 0 4px}
+.lmfm-steps{margin:0 0 16px;padding-left:20px;font-size:12px;color:var(--ink);line-height:20px}
+.lmfm-steps li{margin-bottom:4px}
 .rate-tbl th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);padding:8px 12px;
   border-bottom:1px solid var(--line);background:var(--sum-bg);line-height:16px}
 .rate-tbl td{padding:8px 12px;border-bottom:1px solid var(--line-soft);color:var(--ink)}
@@ -3190,7 +3200,9 @@ function blankPanel() {
     hubEdit:{ hubId:null, draft:null, errors:{} },   // the hub-details editor on My Hubs
     bellOpen:false,            // the notification list under the bell
     rateHub:null, ratePage:0,  // a hub's rate card history, and the page of it shown
-    rateUpdateId:null, rateAgreeChecked:false   // a rate card update the captain is reviewing
+    rateUpdateId:null, rateAgreeChecked:false,  // a rate card update the captain is reviewing
+    lmfm:{ hubId:null, agree:false },          // the "Opt for LM as FM" window, and its tick
+    lmfmHub:null, lmfmAgreeChecked:false       // an approved FM rate card the captain is agreeing to
   };
 }
 
@@ -4108,7 +4120,7 @@ function publishRateUpdate(u, by) {
   return ver;
 }
 function rateHubs() {                    // live FM hubs with a rate card the AM can change
-  return amHubs().filter(function (h) { return h.status === "active" && h.role === "FM" && h.rateCard; });
+  return amHubs().filter(function (h) { return h.status === "active" && (h.role === "FM" || isLmfm(h)) && h.rateCard; });
 }
 function rateSummary(rc) {
   if (!rc) return "-";
@@ -4294,6 +4306,7 @@ function load() {
     next.panel.bank = Object.assign(blankPanel().bank, (parsed.panel || {}).bank || {});
     next.panel.gst = Object.assign(blankPanel().gst, (parsed.panel || {}).gst || {});
     next.panel.addHub = Object.assign(blankPanel().addHub, (parsed.panel || {}).addHub || {});
+    next.panel.lmfm = Object.assign(blankPanel().lmfm, (parsed.panel || {}).lmfm || {});
     S = next;
     migrateRateModel();
     return true;
@@ -4944,6 +4957,9 @@ function apReq(o) {
     // threshold a rate card has to stay within
     // hub category and the rate card are both Area Manager inputs
     hubCategory:"", rateEscalated:false, settled:null, revision:null,
+    /* "lmfm": a live LM hub asking to run FM pickups too. hubId is that hub;
+       hub type and payout are fixed, and there's no onboarding type. */
+    kind:"", hubId:"", liveSince:"",
     amId:"",                        // whose area it is in — the signed-in AM's when unset
     // the 3-letter code the Area Manager is assigned when they open the infra check
     hubCode:"",
@@ -5177,7 +5193,10 @@ function unknownCodes(list) {
   return list.filter(function (c) { return KNOWN_HUB_CODES.indexOf(c) === -1; });
 }
 /* Every design field the AM has to give before Validate can run. */
-function designFilled(d) { return !!parseCodes(d.fmsc).length && !!d.onboarding; }
+/* An LM hub taking on FM pickups isn't a new onboarding, so it has no onboarding type. */
+function designFilled(d, r) {
+  return !!parseCodes(d.fmsc).length && (!!d.onboarding || (!!r && r.kind === "lmfm"));
+}
 function designReady(r) { return r.design.sent; }
 
 /* A 3-letter code, avoiding any already assigned or already in the network. */
@@ -5302,10 +5321,12 @@ function viewPanel() {
   else if (p.section === "addhub")  body = panelAddHub();
   else if (p.section === "ratehistory") body = panelRateHistory();
   else if (p.section === "rateagree") body = panelRateAgree();
+  else if (p.section === "lmfmagree") body = panelLmfmAgree();
   else                              body = panelPlaceholder(p.section);
   return '<div class="hub-shell">' + hubSidebar() +
          '<div class="hub-main"><div class="hub-wrap">' +
-           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div></div>';
+           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div>' +
+         (p.lmfm && p.lmfm.hubId ? lmfmModal() : '') + '</div>';
 }
 
 function panelTabs(tab) {
@@ -5429,6 +5450,190 @@ function bankEditBlock(bk) {
 
 /* ------------------------------------------------------- HB-01 · My Hubs */
 
+/* LM as FM ---------------------------------------------------------------------
+   A live LM hub can also run FM pickups: its riders collect from sellers nearby
+   between delivery runs. The captain asks from My Hubs; the Area Manager checks
+   the hub and prices it, the Cluster Head approves (BizFin too, above the
+   ceiling), the captain agrees to the FM rate card, and Ops sets the hub up.
+   Personal, KYC, hub and background details are already on file from the LM
+   onboarding, so none of it is asked again. */
+var LMFM_TYPE = "lm_as_fm";
+/* Ops' go-live setup, from the LM to LMFM migration SOP. Simulated in one step. */
+var LMFM_SETUP = [
+  "FM permissions given to the hub's Admin and Branch roles",
+  "FM app configs switched on for the hub's location ID",
+  "Property type changed from LMDC to LMFM in AutoDML",
+  "FM pickup capacity uploaded by the Ops team through valmo autodmlbulkupdate, so pickups " +
+    "don't use the forward delivery allocation. Key: fm_pickup_capacity or fmPickupCapacity " +
+    "(to confirm with the Devs)",
+  "FM to MM links added in AutoDML",
+  "Sellers mapped to the hub"
+];
+/* What the captain is told once pickups are live, from the SOP's training points. */
+var LMFM_TIPS = [
+  "Use Manage Pickup for seller pickups. Manage Reverse Pickup stays for LM returns.",
+  "Keep forward bags and RTO bags physically apart.",
+  "Put both on the same challan.",
+  "Don't create a new trip in OpsTech: convert the existing RHL trip to outbound."
+];
+function lmfmReq(h) { return h && h.lmfm ? apById(h.lmfm.reqId) : null; }
+/* review | rejected | agree | setup | live, or null for a hub that hasn't asked */
+function lmfmStatus(h) {
+  if (!h || !h.lmfm) return null;
+  if (h.lmfm.liveOn) return "live";
+  if (h.lmfm.agreedOn) return "setup";
+  var r = lmfmReq(h);
+  if (!r) return null;
+  if (r.settled === "rejected") return "rejected";
+  if (r.settled === "approved") return "agree";
+  return "review";
+}
+function isLmfm(h) { return lmfmStatus(h) === "live"; }
+/* A live LM hub with nothing in flight can opt in. */
+function canOptLmfm(h) {
+  return !!h && h.role === "LM" && h.status === "active" && !lmfmStatus(h);
+}
+function lmfmCity(h) { return cityKey(hubCity(h)) || "Bengaluru"; }
+/* The most the hub could earn per slab: the LM as FM ceilings in its city. */
+function lmfmPotentialHtml(h) {
+  var city = lmfmCity(h), bands = slabBands(LMFM_TYPE), row = ceilingRow(LMFM_TYPE, city) || [];
+  return '<table class="rate-tbl" data-testid="lmfm-potential"><thead><tr>' +
+      '<th>Slab</th><th>Orders</th><th class="num">Up to</th></tr></thead><tbody>' +
+    bands.map(function (b, i) {
+      var to = String(b.to).trim();
+      return '<tr><td>Slab ' + (i + 1) + '</td><td>' + esc(fmtOrders(b.from)) +
+        (to ? ' – ' + esc(fmtOrders(to)) : ' and above') + '</td>' +
+        '<td class="num">' + (row[i] == null ? "-" : '₹' + esc((+row[i]).toFixed(2)) + ' / shipment') + '</td></tr>';
+    }).join("") +
+    '<tr class="tp"><td colspan="2">Touchpoint rate</td><td class="num">₹' + esc(fixedTp(LMFM_TYPE, city)) +
+      ' / touchpoint</td></tr>' +
+  '</tbody></table>';
+}
+/* The rate card the Area Manager set, as the captain sees it to agree. */
+function lmfmCard(r) {
+  return { slabs:(r.rate.slabs || []).map(function (sl) { return { from:sl.from, to:sl.to, rate:sl.rate }; }),
+           touchpoint:fixedTp(LMFM_TYPE, r.city) };
+}
+function lmfmWithText(r) {
+  return r.stage === "am" ? "your Area Manager" : r.stage === "ch" ? "your Cluster Head" : "VALMO’s rates team";
+}
+
+/* The window "Opt for LM as FM" opens: the earning opportunity, the rates the
+   hub could get in its city, and what happens after they ask. */
+function lmfmModal() {
+  var h = hubById(S.panel.lmfm.hubId);
+  if (!h || !canOptLmfm(h)) return "";
+  var city = lmfmCity(h), agree = S.panel.lmfm.agree;
+  return '<div class="lmfm-scrim" id="lmfm-scrim"><div class="lmfm-pop" role="dialog" aria-modal="true" ' +
+      'aria-labelledby="lmfm-title" data-testid="lmfm-modal">' +
+    '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
+    '<h3 id="lmfm-title">Earn more from ' + esc(h.name) + ' with FM pickups</h3>' +
+    '<p>Your riders already cover this area for deliveries. Between delivery runs, they can pick up ' +
+      'parcels from sellers nearby and bring them to the hub. You earn on every pickup, on top of what ' +
+      'you earn from last mile deliveries. Pickups get their own capacity at the hub, so they don’t ' +
+      'use up your delivery allocation.</p>' +
+    '<span class="cap">Potential rate card in ' + esc(city) + '</span>' +
+    lmfmPotentialHtml(h) +
+    '<div class="notice warn" data-testid="lmfm-disclaimer" style="margin:16px 0"><b>Subject to your Area ' +
+      'Manager’s approval</b>These are the highest rates for LM as FM hubs in ' + esc(city) + '. Your Area ' +
+      'Manager sets this hub’s rate card after checking it, and it can be lower.</div>' +
+    '<span class="cap">What happens next</span>' +
+    '<ol class="lmfm-steps">' +
+      '<li>Your Area Manager checks the hub and sets its FM rate card.</li>' +
+      '<li>Your Cluster Head approves the request.</li>' +
+      '<li>You agree to the FM rate card, and we set the hub up for pickups.</li>' +
+    '</ol>' +
+    '<label class="check-row" style="margin:0 0 16px">' +
+      '<input type="checkbox" id="lmfm-agree"' + (agree ? ' checked' : '') + '>' +
+      '<span class="cl"><b>I want to run FM pickups from this hub</b>' +
+      '<span>I understand the rate card is subject to my Area Manager’s approval, and the request ' +
+        'needs my Area Manager’s and Cluster Head’s approval.</span></span></label>' +
+    '<div style="display:flex;gap:12px;justify-content:flex-end">' +
+      '<button class="btn btn-ghost" id="lmfm-cancel">Cancel</button>' +
+      '<button class="btn btn-primary" id="lmfm-submit"' + (agree ? '' : ' disabled') + '>Send request</button>' +
+    '</div>' +
+  '</div></div>';
+}
+
+/* Where the hub's LM as FM request stands, on its card in My Hubs. */
+function lmfmHubRows(h) {
+  var st = lmfmStatus(h), r = lmfmReq(h);
+  if (!st || (st === "live" && h.lmfm.seen)) return "";
+  var row = function (v, s, pill) {
+    return '<div class="prow" data-testid="lmfm-' + st + '"><div class="pl"><span class="k">FM pickups</span>' +
+      '<span class="v">' + v + '</span>' +
+      (s ? '<span class="s" style="font-size:11px;color:var(--muted);line-height:16px">' + s + '</span>' : '') +
+      '</div><div class="pr"><span class="pill-mute">' + pill + '</span></div></div>';
+  };
+  var box = function (kind, inner) {
+    return '<div style="padding:0 20px 16px"><div class="notice ' + kind + '" data-testid="lmfm-' + st + '" ' +
+      'style="margin:0">' + inner + '</div></div>';
+  };
+  if (st === "review") {
+    return row('LM as FM request with ' + esc(lmfmWithText(r)) + ' · sent ' + esc(h.lmfm.submittedOn),
+      'Your hub keeps running last mile deliveries as it does today.', 'Awaiting approval');
+  }
+  if (st === "rejected") {
+    return box("bad", '<b>Your LM as FM request wasn’t approved</b>Contact your Area Manager, ' +
+      esc(AM_CONTACT.name) + ', on ' + esc(AM_CONTACT.phone) + ' for any details. Your hub keeps running ' +
+      'last mile deliveries as it does today.' +
+      '<div style="margin-top:12px"><button class="btn btn-ghost" data-lmfmdismiss="' + esc(h.id) + '">' +
+      'Acknowledged</button></div>');
+  }
+  if (st === "agree") {
+    return box("warn", '<b>FM rate card to agree</b>Your Area Manager and Cluster Head approved FM pickups ' +
+      'at this hub. Agree to the FM rate card so we can set the hub up.' +
+      '<div style="margin-top:12px"><button class="btn btn-primary" data-lmfmagree="' + esc(h.id) + '">' +
+      'Review and agree</button></div>');
+  }
+  if (st === "setup") {
+    return row('Setting up FM pickups · you agreed on ' + esc(h.lmfm.agreedOn),
+      'We’re setting up pickups at your hub. You’ll see it here once they start.', 'Setting up');
+  }
+  return box("ok", '<b>FM pickups are live from ' + esc(h.lmfm.liveOn) + '</b>' +
+    'Your hub now runs last mile deliveries and FM pickups. A few things to keep in mind:' +
+    '<ul class="lmfm-steps" style="margin:8px 0 0">' + LMFM_TIPS.map(function (t) {
+      return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' +
+    '<div style="margin-top:12px"><button class="btn btn-ghost" data-lmfmdismiss="' + esc(h.id) + '">' +
+    'Got it</button></div>');
+}
+
+/* The approved FM rate card, for the captain to agree to. */
+function panelLmfmAgree() {
+  var h = hubById(S.panel.lmfmHub), r = lmfmReq(h);
+  var back = '<button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  var crumbs = '<div class="crumbs">My Profile<span class="sep">›</span>My Hubs' +
+    '<span class="sep">›</span><b>FM rate card</b></div>';
+  if (!h || !r || lmfmStatus(h) !== "agree") {
+    return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card</h2>' +
+      '<div class="rs-empty"><b>There’s nothing to agree to here</b><span>Head back to My Hubs.</span></div>';
+  }
+  var ok = S.panel.lmfmAgreeChecked;
+  return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card</h2>' +
+    '<div class="pcard" style="max-width:760px" data-testid="lmfm-agree-page"><div style="padding:24px 24px">' +
+      '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
+      '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:16px;line-height:24px">' +
+        esc(h.name) + '</b>' +
+      '<div class="notice info" style="margin-bottom:16px"><b>FM pickups approved</b>Your Area Manager and ' +
+        'Cluster Head approved FM pickups at this hub, at the rates below. Your last mile rates don’t ' +
+        'change.</div>' +
+      rateTableHtml(lmfmCard(r), "lmfm-card") +
+      '<div class="notice info" data-testid="combined-blurb" style="margin-top:16px"><b>Combined rate card</b>' +
+        'You get your order rate plus the touchpoint rate, paid together.</div>' +
+      '<label class="check-row" style="margin:8px 0 16px">' +
+        '<input type="checkbox" id="lmfm-agree-check"' + (ok ? ' checked' : '') + '>' +
+        '<span class="cl"><b>I have read the FM rate card and agree to it</b>' +
+        '<span>It applies to FM pickups at this hub from the day they start.</span></span></label>' +
+      '<div style="display:flex;justify-content:flex-end">' +
+        '<button class="btn btn-primary" id="lmfm-agree-go"' + (ok ? '' : ' disabled') + '>' +
+          'Agree to FM rate card</button></div>' +
+      '<p style="margin:16px 0 0;font-size:12px;color:var(--muted);line-height:16px">Questions about these ' +
+        'rates? Call your Area Manager, ' + esc(AM_CONTACT.name) + ', on <a href="tel:' + esc(AM_CONTACT.phone) +
+        '" style="color:var(--cyan-ink);font-weight:700;text-decoration:none">' + esc(AM_CONTACT.phone) + '</a>.</p>' +
+    '</div></div>';
+}
+
 function hubCard(h) {
   var g = S.panel.gst, editing = g.hubId === h.id && g.mode !== "view";
   var inactive = h.status === "inactive";
@@ -5469,7 +5674,7 @@ function hubCard(h) {
   var pin = pending ? (rr.hub.selected || rr.hub.pincode) : h.pincode;
 
   var rateRow = "";
-  if (!pending && !inactive && h.role === "FM" && h.rateCard) rateRow = hubRateSection(h);
+  if (!pending && !inactive && (h.role === "FM" || isLmfm(h)) && h.rateCard) rateRow = hubRateSection(h);
 
   /* A live hub can ask its Area Manager for new details — one request at a time. */
   var detailsRow = "";
@@ -5519,7 +5724,7 @@ function hubCard(h) {
       '<span class="hcode">Hub ' + esc(h.code || "-") + '</span>' +
       '<span class="ht"><b>' + esc(name) + '</b>' +
         '<span>' + esc(address) + (pin ? " · " + esc(pin) : "") + '</span>' +
-        '<span class="hrole">' + esc(h.role) + ' Captain</span></span>' +
+        '<span class="hrole">' + (isLmfm(h) ? "LM + FM" : esc(h.role)) + ' Captain</span></span>' +
       right +
     '</div>' +
     gstRow +
@@ -5530,6 +5735,7 @@ function hubCard(h) {
     (editing ? gstEditBlock(h) : "") +
     rateRow +
     detailsRow +
+    (!pending && !inactive ? lmfmHubRows(h) : "") +
     (S.panel.hubEdit.hubId === h.id ? hubEditBlock(h) : "") +
   '</div>';
 }
@@ -5707,6 +5913,14 @@ function hubEditBlock(h) {
     '<div style="display:flex;gap:12px;justify-content:flex-end">' +
       '<button class="btn btn-ghost" id="he-cancel">Cancel</button>' +
       '<button class="btn btn-primary" id="he-submit">Send to Area Manager</button></div>' +
+    /* a live LM hub can ask to run FM pickups too */
+    (canOptLmfm(h)
+      ? '<div class="prow" data-testid="lmfm-opt" style="margin:20px -20px -20px;padding:16px 20px;' +
+          'border-top:1px solid var(--line-soft)"><div class="pl"><span class="k">FM pickups</span>' +
+          '<span class="v">Earn more by having your riders pick up from sellers nearby</span></div>' +
+          '<div class="pr"><button class="btn btn-ghost" data-lmfmopt="' + esc(h.id) + '">' +
+          'Opt for LM as FM</button></div></div>'
+      : '') +
   '</div>';
 }
 var HE_MAP_HINT = "Tap the map to move the pin, or paste a Google Maps link. The pin must be inside the pincode above.";
@@ -6020,7 +6234,9 @@ function apList() {
 
   var body = rows.length
     ? rows.map(function (r) {
-        return '<tr><td class="id">' + esc(r.id) + '</td>' +
+        return '<tr><td class="id">' + esc(r.id) +
+            (r.kind === "lmfm" ? '<span style="display:block;margin-top:4px"><span class="st blue" ' +
+              'data-testid="ap-lmfm-tag">LM as FM</span></span>' : '') + '</td>' +
           '<td>' + esc(r.captain) +
             '<span style="display:block;font-size:11px;font-weight:500;color:var(--muted);' +
             'margin-top:4px;line-height:16px">' + esc(r.phone) + '</span></td>' +
@@ -6076,6 +6292,11 @@ function apContext(r) {
         '<a class="btn btn-primary" style="padding:8px 12px;font-size:12px;text-decoration:none;line-height:16px" ' +
           'href="tel:' + esc(r.phone) + '">Call ' + esc(r.phone) + '</a>' +
       '</div>' +
+      (r.kind === "lmfm"
+        ? '<div class="notice info" data-testid="ap-lmfm-note" style="margin:16px 0 0"><b>LM as FM</b>' +
+          'A live LM hub' + (r.liveSince ? ', running since ' + esc(r.liveSince) : '') + ', asking to run FM ' +
+          'pickups too. Personal, KYC, hub and background details are on file from its LM onboarding.</div>'
+        : '') +
       '<div class="kv" style="margin-top:16px">' +
         '<div class="row"><span class="k">Request ID</span><span class="v">' + esc(r.id) + '</span></div>' +
         '<div class="row"><span class="k">Hub application ID</span><span class="v">' + esc(r.hubAppId) + '</span></div>' +
@@ -6088,7 +6309,8 @@ function apContext(r) {
         apMapRow(r) +
         '<div class="row"><span class="k">Max vehicle size</span><span class="v">' +
           esc(amEffectiveVehicle(r) || "-") +
-          (r.am.maxVehicle ? ' <span class="st amber">AM updated</span>' : '') + '</span></div>' +
+          (r.am.maxVehicle ? ' <span class="st amber">' + (r.kind === "lmfm" ? "AM entered" : "AM updated") +
+            '</span>' : '') + '</span></div>' +
       '</div>' +
       (actsAs("am") && r.am.mapEditing ? apMapEditor(r) : '') +
     '</div></div>';
@@ -6167,6 +6389,7 @@ var AM_GATES = [
    set a corrected size. */
 function amVehicleSettled(r) {
   var a = r.am;
+  if (r.kind === "lmfm") return !!a.maxVehicle;      // the Area Manager enters it; nothing to review
   if (a.vehicleReview === true) return true;
   if (a.vehicleReview === false) return !!a.maxVehicle;
   return false;
@@ -6229,6 +6452,16 @@ function apAmInfraPage(r) {
         : '<button class="btn-link" id="am-veh-edit" style="font-size:11px;line-height:16px">' +
           (a.maxVehicle ? "Change the corrected size" : "Update max vehicle size") + '</button>') +
     '</div>';
+
+  /* An LM hub never declared a vehicle size for FM linehaul: the Area Manager enters it. */
+  if (r.kind === "lmfm") {
+    vehicleRow = '<div class="ap-gate" data-testid="am-vehicle-input" style="align-items:flex-start;' +
+        'flex-direction:column;gap:12px">' +
+      '<div><b>' + (AM_GATES.length + 1) + '. Max. vehicle size</b>' +
+        '<span>Enter the largest vehicle that can reach the hub for FM linehaul.</span></div>' +
+      '<div style="width:100%">' + vehicleField(a.maxVehicle || "", null) + '</div>' +
+    '</div>';
+  }
 
   var ng = r.noGst, gstRow = !ng ? '' :
     '<div class="ap-gate" data-testid="am-nogst" style="align-items:flex-start;flex-direction:column;gap:12px">' +
@@ -6298,7 +6531,7 @@ function apAmInfraPage(r) {
    code against the network before the design can be sent for alignment. */
 function apAmDesignPage(r) {
   var d = r.design;
-  var filled = designFilled(d);
+  var filled = designFilled(d, r), lmfm = r.kind === "lmfm";
   var fmcds = parseCodes(d.fmcds);
 
   var status = d.approved
@@ -6344,13 +6577,18 @@ function apAmDesignPage(r) {
           (d.sent ? ' disabled' : '') + '></div>' +
           '<div class="hint">Optional. Comma-separated cross-dock hub codes.</div></div>' +
       '</div>' +
-      '<div class="fl" style="max-width:320px"><label>Onboarding Type</label>' +
-        '<div class="box sel"><select id="am-onboarding"' + (d.sent ? ' disabled' : '') + '>' +
-          '<option value=""' + (d.onboarding ? '' : ' selected') + '>Select onboarding type</option>' +
-          ONBOARDING_TYPES.map(function (o) {
-            return '<option value="' + o.id + '"' + (d.onboarding === o.id ? ' selected' : '') + '>' +
-                   esc(o.label) + '</option>'; }).join("") +
-        '</select></div></div>' +
+      (lmfm
+        ? '<div class="fl" style="max-width:320px"><label>Onboarding Type</label>' +
+            '<div class="box sel"><select id="am-onboarding" disabled data-testid="am-onboarding-lmfm">' +
+              '<option selected>Not applicable: existing LM hub</option></select></div>' +
+            '<div class="hint">An LM hub taking on FM pickups isn’t a new onboarding.</div></div>'
+        : '<div class="fl" style="max-width:320px"><label>Onboarding Type</label>' +
+          '<div class="box sel"><select id="am-onboarding"' + (d.sent ? ' disabled' : '') + '>' +
+            '<option value=""' + (d.onboarding ? '' : ' selected') + '>Select onboarding type</option>' +
+            ONBOARDING_TYPES.map(function (o) {
+              return '<option value="' + o.id + '"' + (d.onboarding === o.id ? ' selected' : '') + '>' +
+                     esc(o.label) + '</option>'; }).join("") +
+          '</select></div></div>') +
       '<div class="kv" style="margin-top:16px" data-testid="am-design-summary">' +
         '<div class="row"><span class="k">Assigned hub code</span>' +
           '<span class="v">' + esc(r.hubCode || "-") + '</span></div>' +
@@ -6379,8 +6617,10 @@ function apAmRatePage(r) {
   var over  = ready && !apWithinThreshold(r);
 
   var left = '<div class="ap-panel">' +
-    '<div class="ph"><div><b>Hub type and rate card</b>' +
-      '<span>The hub type sets the ceiling each slab rate is measured against.</span></div>' +
+    '<div class="ph"><div><b>' + (r.kind === "lmfm" ? 'FM rate card' : 'Hub type and rate card') + '</b>' +
+      '<span>' + (r.kind === "lmfm"
+        ? 'Priced against the LM as FM ceilings for ' + esc(r.city) + ', paid as one combined payout.'
+        : 'The hub type sets the ceiling each slab rate is measured against.') + '</span></div>' +
       '<span class="st green">Infra check passed</span></div>' +
     '<div class="ap-form">' +
       (r.revision
@@ -6389,6 +6629,7 @@ function apAmRatePage(r) {
           (r.revision.reason ? esc(r.revision.reason) + ' ' : '') +
           'Revise the hub type or the rate card and submit it again.</div>'
         : '') +
+      (r.kind === "lmfm" ? '' :
       '<div class="grid2">' +
         '<div class="fl"><label>Hub type</label><div class="box sel">' +
           '<select id="am-category">' +
@@ -6404,7 +6645,7 @@ function apAmRatePage(r) {
             '<option value="Split" disabled>Split (not available yet)</option>' +
           '</select></div>' +
           '<div class="hint">Split payouts are not enabled yet.</div></div>' +
-      '</div>' +
+      '</div>') +
       slabEditor(r) +
     '</div>' +
     '<div class="ap-foot">' +
@@ -6415,7 +6656,8 @@ function apAmRatePage(r) {
     '</div></div>';
 
   return '<h2>AM verification · step 3 of 3 · rate card</h2>' +
-    '<p class="lede">Set the hub type and the slab-wise rate card for this hub.</p>' +
+    '<p class="lede">' + (r.kind === "lmfm" ? 'Set the slab-wise FM rate card for this LM hub.'
+                                            : 'Set the hub type and the slab-wise rate card for this hub.') + '</p>' +
     '<div class="ap-detail"><div class="dl">' + left + '</div>' +
     '<div class="dr">' + apContext(r) + apSla(r, "AM SLA", "72h SLA from hub code creation") + '</div></div>';
 }
@@ -6561,7 +6803,8 @@ function apChDetail(r) {
       (canApprove
         ? (r.rateEscalated
             ? '<button class="btn btn-primary" id="ap-central">Raise to BizFin →</button>'
-            : '<button class="btn btn-primary" id="ap-approve">Approve &amp; send to agreements →</button>')
+            : '<button class="btn btn-primary" id="ap-approve">' + (r.kind === "lmfm"
+                ? 'Approve &amp; send to captain →' : 'Approve &amp; send to agreements →') + '</button>')
         : '') +
     '</div></div>';
 
@@ -6575,6 +6818,24 @@ function apChDetail(r) {
 
    The Zonal Head only ever sees this, but so does any desk opening a request
    that has moved on or closed — so nothing here may assume the viewer is a ZH. */
+
+/* An approved LM as FM request: the captain's agreement, then Ops' go-live setup
+   from the SOP, with the FM pickup capacity upload the Ops team runs. */
+function lmfmSetupHtml(r) {
+  if (r.kind !== "lmfm" || r.settled !== "approved") return "";
+  var state = r.setupOn ? "Done on " + r.setupOn : (r.agreedOn ? "Pending with Ops" : "Waits for the captain");
+  return '<div style="margin:20px 0 0" data-testid="ap-lmfm-setup">' +
+    '<span style="display:block;font-size:11px;font-weight:700;color:var(--cyan-label);margin-bottom:8px;' +
+      'line-height:16px">LM as FM go-live</span>' +
+    '<div class="kv">' +
+      '<div class="row"><span class="k">Captain agreed to the FM rate card</span><span class="v' +
+        (r.agreedOn ? ' ok' : '') + '">' + esc(r.agreedOn || "Not yet") + '</span></div>' +
+      LMFM_SETUP.map(function (t, i) {
+        return '<div class="row"><span class="k" style="max-width:62%;white-space:normal">' + (i + 1) + '. ' +
+          esc(t) + '</span><span class="v' + (r.setupOn ? ' ok' : '') + '">' + esc(state) + '</span></div>';
+      }).join("") +
+    '</div></div>';
+}
 
 function apZhDetail(r, role) {
   var settled = !!r.settled;
@@ -6601,6 +6862,7 @@ function apZhDetail(r, role) {
           esc(r.ch.rating || "-") + '</span></div>' +
       '</div>' +
       '<div class="kv">' + apRateCardRows(r) + '</div>' +
+      lmfmSetupHtml(r) +
     '</div>' +
     '<div class="ap-foot">' +
       '<button class="btn btn-ghost" id="ap-back">Back to list</button>' +
@@ -6656,7 +6918,7 @@ function apCentralDesignDetail(r) {
         row("Hub address", esc(r.address || "-")) +
         row("Hub pincode", esc(r.pincode || "-")) +
         row("State", esc(r.state || "-")) +
-        row("Split from / New expansion",
+        row("Split from / New expansion", r.kind === "lmfm" ? "Not applicable: existing LM hub" :
             d.onboarding === "split" ? "Split from existing"
           : d.onboarding === "expansion" ? "New expansion" : "-") +
         row("Multitouch", d.onboarding === "multitouch" ? "Yes" : "No") +
@@ -10175,6 +10437,118 @@ var A = {
   },
 
   /* ---- hub edits: captain asks, Area Manager decides ---- */
+  /* ---- LM as FM: a live LM hub asks to run FM pickups too ---- */
+  lmfmOpen: function (hubId) {
+    if (!canOptLmfm(hubById(hubId))) return;
+    S.panel.lmfm = { hubId:hubId, agree:false };
+    save(); render();
+  },
+  lmfmClose: function () {
+    S.panel.lmfm = { hubId:null, agree:false };
+    save(); render();
+  },
+  lmfmCheck: function (v) {
+    S.panel.lmfm.agree = !!v;
+    var b = document.getElementById("lmfm-submit");
+    if (b) b.disabled = !v;
+    save();
+  },
+  /* The request goes to the Area Manager's desk like an onboarding request,
+     with the hub type, payout and hub code already fixed. */
+  lmfmSubmit: function () {
+    var h = hubById(S.panel.lmfm.hubId);
+    if (!h || !canOptLmfm(h) || !S.panel.lmfm.agree) return;
+    if (!S.adminRequests.length) S.adminRequests = seedAdminRequests();
+    var id;
+    do { id = "LMFM-" + String(40000 + Math.floor(Math.random() * 50000)); } while (apById(id));
+    var parts = String(h.city || "").split(",");
+    var r = apReq({ id:id, kind:"lmfm", hubId:h.id, captain:S.profile.name || "Captain",
+      phone:fmtPhone(S.phone) || "+91 70043 01290", hubAppId:"Live LM hub " + h.code,
+      address:h.address, pincode:h.pincode, mapLink:h.mapLink, city:lmfmCity(h),
+      state:(parts[1] || "Karnataka").trim(), hubCode:h.code, hubCategory:LMFM_TYPE,
+      liveSince:h.activatedOn || "", sla:"72h left" });
+    r.am.declaredVehicle = ""; r.am.floor = String(h.areaSqft || ""); r.am.landmark = "";
+    r.rate.slabs = slabsFor(LMFM_TYPE, []);
+    r.rate.touchpoint = fixedTp(LMFM_TYPE, r.city);
+    S.adminRequests.unshift(r);
+    h.lmfm = { reqId:id, submittedOn:fmtDay(new Date()) };
+    S.panel.lmfm = { hubId:null, agree:false };
+    S.panel.hubEdit = blankPanel().hubEdit;
+    save(); render();
+  },
+  /* A rejection read, or the go-live note read. A rejected hub can ask again. */
+  lmfmDismiss: function (hubId) {
+    var h = hubById(hubId), st = lmfmStatus(h);
+    if (st === "rejected") {
+      h.lmfmClosed = (h.lmfmClosed || []).concat([h.lmfm.reqId]);
+      h.lmfm = null;
+    } else if (st === "live") h.lmfm.seen = true;
+    save(); render();
+  },
+  lmfmAgreeOpen: function (hubId) {
+    if (lmfmStatus(hubById(hubId)) !== "agree") return;
+    S.screen = "panel"; S.panel.section = "lmfmagree"; S.panel.lmfmHub = hubId;
+    S.panel.lmfmAgreeChecked = false; S.panel.bellOpen = false;
+    save(); render(); toTop();
+  },
+  lmfmAgreeCheck: function (v) {
+    S.panel.lmfmAgreeChecked = !!v;
+    var b = document.getElementById("lmfm-agree-go");
+    if (b) b.disabled = !v;
+    save();
+  },
+  /* Agreed: Ops sets the hub up next. The card applies once pickups start. */
+  lmfmAgree: function () {
+    var h = hubById(S.panel.lmfmHub), r = lmfmReq(h);
+    if (!r || lmfmStatus(h) !== "agree" || !S.panel.lmfmAgreeChecked) return;
+    h.lmfm.agreedOn = fmtDay(new Date());
+    h.lmfm.card = lmfmCard(r);
+    r.agreedOn = h.lmfm.agreedOn;
+    S.panel.lmfmAgreeChecked = false; S.panel.lmfmHub = null;
+    S.panel.section = "hubs"; S.panel.tab = "hubs";
+    save(); render(); toTop();
+  },
+  /* Simulated: Ops finishes the SOP setup and the hub goes LM + FM. */
+  lmfmSetupDone: function (hubId) {
+    var h = hubById(hubId), r = lmfmReq(h);
+    if (lmfmStatus(h) !== "setup") return;
+    var on = fmtDay(new Date());
+    h.lmfm.liveOn = on;
+    if (r) r.setupOn = on;
+    h.category = LMFM_TYPE;
+    h.rateCards = [];
+    addVersion(h, { slabs:h.lmfm.card.slabs, touchpoint:h.lmfm.card.touchpoint, category:LMFM_TYPE,
+                    source:"onboarding", effectiveFrom:todayIso(), publishedOn:todayIso() });
+    save(); render();
+  },
+  /* Simulated desks for the dev panel: the Area Manager, Cluster Head and
+     BizFin each acting on a hub's request, through the same decisions. */
+  lmfmSim: function (step, hubId) {
+    var h = hubById(hubId), r = lmfmReq(h);
+    if (step === "setup") { A.lmfmSetupDone(hubId); return; }
+    if (!r || r.settled) return;
+    var decide = function (d) {
+      var keep = S.admin.selected;
+      S.admin.selected = r.id; A.adminDecide(d);
+      S.admin.selected = keep; S.admin.toast = "";
+    };
+    if (r.stage === "am" && (step === "am-ok" || step === "am-over")) {
+      AM_GATES.forEach(function (x) { r.am.gates[x.id] = true; });
+      r.am.maxVehicle = h.maxVehicle || "2.2MT_4W_Bolero";
+      Object.assign(r.design, { fmsc:"SSY", validated:true, sent:true, approved:true });
+      r.rate.slabs = slabsFor(LMFM_TYPE, r.rate.slabs).map(function (sl, i) {
+        var c = apSlabCeiling(r, sl);
+        return Object.assign({}, sl, { rate:(c + (step === "am-over" && i === 0 ? 0.5 : 0)).toFixed(2) });
+      });
+      decide("approve");
+    } else if (r.stage === "am" && step === "am-reject") decide("reject");
+    else if (r.stage === "ch" && step === "ch-ok") { r.ch.rating = 5; decide(r.rateEscalated ? "central" : "approve"); }
+    else if (r.stage === "ch" && step === "ch-back") { r.ch.reason = "Rates need another look."; decide("reject"); }
+    else if (r.stage === "central" && step === "biz-ok") decide("approve");
+    else if (r.stage === "central" && step === "biz-back") decide("reject");
+    save(); render();
+  },
+
   hubEditOpen: function (hubId) {
     var h = hubById(hubId), cur = hubEditOf(hubId);
     if (!h || h.status !== "active" || (cur && cur.status === "pending")) return;
@@ -11085,10 +11459,12 @@ var A = {
           save(); render(); return;
         }
         r.stage = "done"; r.status = "pending"; r.ch.done = true; r.settled = "approved";
-        S.admin.toast = "Request approved · sent to agreements.";
+        S.admin.toast = r.kind === "lmfm" ? "Approved. The captain is asked to agree to the FM rate card."
+                                          : "Request approved · sent to agreements.";
       } else {
         r.stage = "done"; r.status = "pending"; r.settled = "approved";
-        S.admin.toast = "Rate card approved by BizFin · sent to agreements.";
+        S.admin.toast = r.kind === "lmfm" ? "Rate card approved by BizFin. The captain is asked to agree to it."
+                                          : "Rate card approved by BizFin · sent to agreements.";
       }
     } else if (decision === "central") {
       r.stage = "central"; r.status = "pending";
@@ -11103,7 +11479,9 @@ var A = {
       S.admin.toast = "Sent back to the Area Manager to revise the rate card.";
     } else {
       r.stage = "done"; r.settled = "rejected";
-      S.admin.toast = "Application rejected. The captain is told and asked to contact you, and can apply again.";
+      S.admin.toast = r.kind === "lmfm"
+        ? "LM as FM request rejected. The captain is told and asked to contact you. The hub carries on as LM."
+        : "Application rejected. The captain is told and asked to contact you, and can apply again.";
     }
     S.admin.selected = null;
     save(); render();
@@ -11918,6 +12296,19 @@ function bindPanel() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-amdismiss]"), function (el) {
     el.addEventListener("click", function () { A.amChangeDismiss(el.getAttribute("data-amdismiss")); });
   });
+  /* LM as FM */
+  [["data-lmfmopt", "lmfmOpen"], ["data-lmfmdismiss", "lmfmDismiss"], ["data-lmfmagree", "lmfmAgreeOpen"]]
+    .forEach(function (b) {
+      Array.prototype.forEach.call(document.querySelectorAll("[" + b[0] + "]"), function (el) {
+        el.addEventListener("click", function () { A[b[1]](el.getAttribute(b[0])); });
+      });
+    });
+  on("lmfm-agree", "change", function (e) { A.lmfmCheck(e.target.checked); });
+  on("lmfm-cancel", "click", A.lmfmClose);
+  on("lmfm-submit", "click", A.lmfmSubmit);
+  on("lmfm-scrim", "click", function (e) { if (e.target.id === "lmfm-scrim") A.lmfmClose(); });
+  on("lmfm-agree-check", "change", function (e) { A.lmfmAgreeCheck(e.target.checked); });
+  on("lmfm-agree-go", "click", A.lmfmAgree);
   on("he-cancel", "click", A.hubEditCancel);
   on("he-submit", "click", A.hubEditSubmit);
   on("he-address", "input", function (e) { A.hubEditField("address", e.target.value); });
@@ -12115,6 +12506,32 @@ function devActions() {
         '<p class="dnone">Or sign in to the admin panel as the Area Manager and decide it from ' +
         'the Hub edits tab.</p>' });
     }
+    /* LM as FM: each desk's decision on the hub's request, then Ops' setup */
+    (S.hubs || []).forEach(function (h) {
+      var st = lmfmStatus(h), r = lmfmReq(h), arg = ":" + h.id, html = "";
+      if (st === "review" && r.stage === "am") {
+        html = devBtn("AM approves, rates within ceiling", "lmfm:am-ok" + arg, "ok") +
+               devBtn("AM approves, rates above ceiling", "lmfm:am-over" + arg, "warn") +
+               devBtn("AM rejects the request", "lmfm:am-reject" + arg, "bad");
+      } else if (st === "review" && r.stage === "ch") {
+        html = devBtn(r.rateEscalated ? "CH raises it to BizFin" : "CH approves", "lmfm:ch-ok" + arg, "ok") +
+               devBtn("CH sends it back to the AM", "lmfm:ch-back" + arg, "bad");
+      } else if (st === "review" && r.stage === "central") {
+        html = devBtn("BizFin approves the rates", "lmfm:biz-ok" + arg, "ok") +
+               devBtn("BizFin sends it back to the AM", "lmfm:biz-back" + arg, "bad");
+      } else if (st === "agree") {
+        html = '<p class="dnone">Approved. The captain agrees to the FM rate card from the hub card.</p>';
+      } else if (st === "setup") {
+        html = devBtn("Ops completes FM setup", "lmfm:setup" + arg, "ok") +
+          '<p class="dnone">Covers the SOP: FM permissions, FM configs, LMDC to LMFM in AutoDML, the FM ' +
+          'pickup capacity upload the Ops team runs through valmo autodmlbulkupdate (key fm_pickup_capacity ' +
+          'or fmPickupCapacity, to confirm with the Devs), fm-mm links and seller mapping.</p>';
+      }
+      if (html) {
+        groups.push({ title: "LM as FM · " + h.code + (r ? " · " + r.id : ""), html: html +
+          (st === "review" ? '<p class="dnone">Or sign in to the admin panel and open ' + esc(r.id) + '.</p>' : '') });
+      }
+    });
     var gstEntry = (S.panel.gst.hubId && S.panel.gst.mode === "edit") ||
                    (S.panel.section === "addhub" && S.panel.addHub.choice === "new");
     if (gstEntry) groups.push(failGroup(["gst"]), vxGroup(VX_GST), gstRegistryGroup());
@@ -12424,6 +12841,7 @@ function devDo(cmd) {
     case "bgvfail": A.bgvApiFail(arg); break;
     case "bgv": A.bgvSet(arg); break;
     case "amapp": A.amRejectApp(); break;
+    case "lmfm": A.lmfmSim(parts[1], parts.slice(2).join(":")); break;
     case "nogst":
       if (arg === "gstin") A.amNoGstGstin();
       else A.chNoGstDecide(arg === "approve");
@@ -12521,6 +12939,8 @@ if (typeof window !== "undefined") {
       vehUI: function () { return vehUI; },
       activeHub: activeHub, hubById: hubById, knownGstins: knownGstins,
       apById: apById, apRowsFor: apRowsFor, apVisibleRows: apVisibleRows,
+      lmfmStatus: lmfmStatus, lmfmReq: lmfmReq, canOptLmfm: canOptLmfm, isLmfm: isLmfm,
+      LMFM_SETUP: LMFM_SETUP, LMFM_TIPS: LMFM_TIPS,
       apCeiling: apCeiling, apWithinThreshold: apWithinThreshold, apHighestRate: apHighestRate,
       slabOverCeiling: slabOverCeiling, amInfraReady: amInfraReady, amRateReady: amRateReady,
       apTpCeiling: apTpCeiling, tpOverCeiling: tpOverCeiling, apOverageText: apOverageText,
