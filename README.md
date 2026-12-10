@@ -518,7 +518,9 @@ Manager's and Cluster Head's. The captain ticks the agreement and sends it.
 
 Personal, KYC, hub and background details are already on file from the LM onboarding, so
 nothing is asked again. The request goes to the Area Manager's desk like an onboarding
-request, tagged **LM as FM**, with the hub's own code:
+request, tagged **LM as FM**, with the hub's own code. Every request on the admin desks carries
+a tag against its request ID, in the list and on the request: **New FM** for a new FM hub's
+onboarding, **LM as FM** for a converting LM hub.
 
 - **Infra check**: the same nine hard gates. Max vehicle size is an input the Area Manager
   fills in, not a review of a size the captain declared.
@@ -528,14 +530,25 @@ request, tagged **LM as FM**, with the hub's own code:
 
 Then the Cluster Head, and BizFin above the ceiling, exactly as for an onboarding request,
 sends-back included. Once approved, the captain agrees to the FM rate card from the hub card.
-Ops then sets the hub up, following the LM to LMFM migration SOP: FM permissions, FM configs,
-LMDC to LMFM in AutoDML, the **FM pickup capacity upload the Ops team runs through
-`valmo autodmlbulkupdate`** (key `fm_pickup_capacity` or `fmPickupCapacity`, to confirm with
-the Devs), fm-mm links and seller mapping. In the prototype that's one simulator step, and the
-request lists the steps. The hub is then listed as **LM + FM**, shows its FM rate card, takes
-rate card updates like any FM hub, and the captain gets the SOP's pointers (Manage Pickup vs
-Manage Reverse Pickup, bags kept apart, one challan, convert the RHL trip). The SOP's
-migration of pending pickups and in-transit shipments, and the dashboards, are left out.
+Agreeing opens **FM activation**, the same screen as FM onboarding's activation, with three
+steps: **Hub profile update**, **Partner ID** and **Agreements** ("Your signed agreements are
+saved."). The steps run one after another; a failure pauses activation at that step, and
+**Resume activation** carries on from it. The hub card says whether activation is in progress
+or paused, with **View activation** to open it, and the request shows the same steps to the
+admins. What each step does behind the scenes is not shown to anyone: the hub profile update
+covers the FM configurations in AutoDML and OpsTech and the FM carting design's fm-mm mapping;
+the Partner ID is a new role ID for the captain's FM work.
+
+Once activation finishes, the screen shows the hub's new Partner ID, and the hub is listed as
+**LM + FM**, shows its FM rate card, takes rate card updates like any FM hub, and the captain
+gets the go-live pointers (Manage Pickup vs Manage Reverse Pickup, bags kept apart, one
+challan, convert the RHL trip). Migrating pending pickups and in-transit shipments, and the
+dashboards, are left out.
+
+The simulator stands in for every desk on an LM as FM request, both in the Captain Hub and
+in the admin panel: the Area Manager (approve within or above the ceiling, or reject), the
+Cluster Head (approve, raise to BizFin, or send back), BizFin (approve or send back), the
+captain agreeing to the FM rate card, and FM activation (force a failure or success).
 
 An Area Manager rejection tells the captain to contact their Area Manager for any details;
 once they acknowledge it, the hub can ask again.
@@ -993,7 +1006,7 @@ build from.
 npm install && npm test
 ```
 
-**2287 assertions across 42 groups:**
+**2311 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1252,10 +1265,14 @@ npm install && npm test
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
    the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
    hub type or payout on the rate card; the Cluster Head approving to the captain; the captain
-   agreeing to the FM rate card; Ops' setup steps, the capacity upload included; the hub going
-   LM + FM with its rate card and the SOP's pointers, kept across a reload; an Area Manager
-   rejection the captain acknowledges and can ask again after; and an above-ceiling card going
-   through the Cluster Head and BizFin, sent back and repriced
+   agreeing to the FM rate card, which opens FM activation with its three steps and none of
+   the systems behind them named; a failure that pauses it, shown on the hub card and the
+   request, and a resume that finishes it with a Partner ID; the hub going LM + FM with its rate
+   card and the go-live pointers, kept across a reload; an Area Manager rejection the captain
+   acknowledges and can ask again after; the admin panel's simulator taking an above-ceiling
+   card through the Area Manager, Cluster Head and BizFin, sent back, repriced, agreed and
+   activated; and a New FM or LM as FM tag on every request in the AM and CH lists and on the
+   request itself
 
 Six notes on how the tests drive the app:
 

@@ -6317,30 +6317,56 @@ async function testLmAsFm() {
   check(disabled(doc, "lmfm-agree-go"), "agreeing needs the tick");
   setCheck(doc, "lmfm-agree-check", true);
   click(doc, "lmfm-agree-go");
-  eq(api.state.panel.section, "hubs", "agreeing goes back to My Hubs");
-  check(exists(doc, '[data-testid="lmfm-setup"]'), "where the hub is being set up");
-  check(devText(doc).indexOf("Ops completes FM setup") >= 0, "the simulator finishes the setup");
-  check(devText(doc).indexOf("valmo autodmlbulkupdate") >= 0 &&
-        devText(doc).indexOf("fm_pickup_capacity or fmPickupCapacity") >= 0,
-        "naming the Ops team's FM pickup capacity upload and its key");
+  api.stopTimers();
+  eq(api.state.panel.section, "lmfmact", "agreeing opens FM activation, as in FM onboarding");
+  const actText = () => sel(doc, '[data-testid="lmfm-act-page"]').textContent.replace(/\s+/g, " ");
+  check(actText().indexOf("Activation in progress") >= 0, "which is in progress");
+  eq([...doc.querySelectorAll('[data-testid="lmfm-act-page"] .tl-row b')].map(b => b.textContent),
+     ["Hub profile update", "Partner ID", "Agreements"], "with three steps");
+  check(actText().indexOf("Your signed agreements are saved.") >= 0, "the agreements step says they're saved");
+  check(!/AutoDML|OpsTech|fm-mm|role ID|capacity/i.test(actText()), "and none of the systems behind the steps is named");
+  A.panelNav("hubs");
+  check(exists(doc, '[data-testid="lmfm-setup"]') && cardText("hub-beu").indexOf("FM activation in progress") >= 0,
+        "the hub card says activation is in progress");
+  clickSel(doc, '[data-lmfmact="hub-beu"]');
+  eq(api.state.panel.section, "lmfmact", "and opens it again");
 
-  /* --- the request shows the go-live steps --- */
+  /* --- a step fails, and the captain resumes it --- */
+  check(devText(doc).indexOf("Force failure") >= 0 && devText(doc).indexOf("Force success") >= 0,
+        "the simulator can fail or finish activation");
+  devClick(doc, "lmfm:fail:hub-beu");
+  check(actText().indexOf("Activation paused") >= 0, "a failure pauses it");
+  check(sel(doc, '[data-testid="lmfm-act-fail"]').textContent.indexOf("Hub profile update is taking too long") >= 0,
+        "naming the step that didn't finish");
+  A.panelNav("hubs");
+  check(cardText("hub-beu").indexOf("FM activation paused") >= 0, "the hub card says it's paused");
+
+  /* --- the request shows FM activation to the admins --- */
   asAdmin("am");
   A.adminOpen(r.id);
   const setup = () => sel(doc, '[data-testid="ap-lmfm-setup"]').textContent;
-  check(setup().indexOf("LMDC to LMFM") >= 0 && setup().indexOf("valmo autodmlbulkupdate") >= 0,
-        "the request lists the SOP's go-live steps, the capacity upload included");
-  check(setup().indexOf("Pending with Ops") >= 0, "pending with Ops");
+  check(setup().indexOf("FM activation") >= 0 && setup().indexOf("Hub profile update") >= 0 &&
+        setup().indexOf("Partner ID") >= 0 && setup().indexOf("Agreements") >= 0, "the request lists the activation steps");
+  check(setup().indexOf("Paused") >= 0, "and where it paused");
+  check(!/AutoDML|OpsTech|fm-mm|autodmlbulkupdate/.test(setup()), "without the systems behind them");
+  check(devText(doc).indexOf("FM activation · BEU") >= 0, "the admin panel's simulator can move it on too");
 
-  /* --- Ops finishes: the hub is LM + FM --- */
+  /* --- resumed, it finishes: the hub is LM + FM --- */
   asCaptain();
-  devClick(doc, "lmfm:setup:hub-beu");
-  eq(H.lmfmStatus(hub("hub-beu")), "live", "the hub goes live for FM pickups");
+  clickSel(doc, '[data-lmfmact="hub-beu"]');
+  click(doc, "lmfm-act-retry");
+  check(actText().indexOf("Activation in progress") >= 0, "resuming carries on");
+  await new Promise(res => setTimeout(res, 1600));
+  eq(H.lmfmStatus(hub("hub-beu")), "live", "and the hub goes live for FM pickups");
+  check(actText().indexOf("FM pickups are live") >= 0, "the activation screen says so");
+  check(/FMP-\d{6}/.test(sel(doc, '[data-testid="lmfm-partner-id"]').textContent), "with the new Partner ID");
+  click(doc, "lmfm-act-hubs");
+  eq(api.state.panel.section, "hubs", "and leads back to My Hubs");
   check(cardText("hub-beu").indexOf("LM + FM Captain") >= 0, "it's listed as LM + FM");
   check(card("hub-beu").querySelector('[data-testid="hub-rate"]') !== null, "with its FM rate card");
   eq(hub("hub-beu").category, "lm_as_fm", "as an LM as FM hub");
   check(cardText("hub-beu").indexOf("Manage Pickup") >= 0 && cardText("hub-beu").indexOf("RHL trip") >= 0,
-        "the captain gets the SOP's pointers");
+        "the captain gets the go-live pointers");
   check(H.rateHubs().some(h => h.id === "hub-beu"), "the Area Manager can send it rate card updates");
   check(api.reload(), "a reload keeps it");
   clickSel(doc, '[data-lmfmdismiss="hub-beu"]');
@@ -6348,12 +6374,14 @@ async function testLmAsFm() {
   check(cardText("hub-beu").indexOf("LM + FM Captain") >= 0, "and the hub stays LM + FM");
   asAdmin("am");
   A.adminOpen(r.id);
-  check(setup().indexOf("Done on") >= 0, "the request shows the setup done");
+  check(setup().indexOf("Done on") >= 0 && setup().indexOf(hub("hub-beu").lmfm.act.partnerId) >= 0,
+        "the request shows activation done, with the Partner ID");
 
   /* --- rejected by the Area Manager: the captain is told and can ask again --- */
   asCaptain();
   optIn("hub-aqt");
-  check(devText(doc).indexOf("AM rejects the request") >= 0, "the simulator lets the Area Manager reject it");
+  check(devText(doc).indexOf("Area Manager · ") >= 0 && devText(doc).indexOf("Reject the request") >= 0,
+        "the simulator lets the Area Manager reject it");
   devClick(doc, "lmfm:am-reject:hub-aqt");
   const rej = sel(doc, '[data-testid="lmfm-rejected"]');
   check(!!rej && rej.textContent.indexOf("Priya Sharma") >= 0 && rej.textContent.indexOf("for any details") >= 0,
@@ -6362,20 +6390,49 @@ async function testLmAsFm() {
   eq(H.lmfmStatus(hub("hub-aqt")), null, "acknowledging it clears it");
   check(H.canOptLmfm(hub("hub-aqt")), "and the hub can ask again");
 
-  /* --- above the ceiling: Cluster Head, then BizFin --- */
+  /* --- the admin panel's simulator: AM, CH and BizFin on an LM as FM request --- */
   optIn("hub-aqt");
-  devClick(doc, "lmfm:am-over:hub-aqt");
   const r2 = H.lmfmReq(hub("hub-aqt"));
+  asAdmin("am");
+  check(devText(doc).indexOf("Area Manager · " + r2.id) >= 0 && devText(doc).indexOf("Approve, rates above ceiling") >= 0,
+        "the admin panel's simulator stands in for the Area Manager");
+  devClick(doc, "lmfm:am-over:hub-aqt");
   eq([r2.stage, r2.rateEscalated], ["ch", true], "an above-ceiling card goes to the Cluster Head as an approval request");
-  check(devText(doc).indexOf("CH raises it to BizFin") >= 0, "who raises it to BizFin");
+  check(devText(doc).indexOf("Cluster Head · " + r2.id) >= 0 && devText(doc).indexOf("Raise to BizFin") >= 0,
+        "then for the Cluster Head, who raises it to BizFin");
   devClick(doc, "lmfm:ch-ok:hub-aqt");
   eq(r2.stage, "central", "it's with BizFin");
-  check(cardText("hub-aqt").indexOf("VALMO’s rates team") >= 0, "the captain sees it's with the rates team");
+  check(devText(doc).indexOf("BizFin · " + r2.id) >= 0, "then for BizFin");
   devClick(doc, "lmfm:biz-back:hub-aqt");
   eq([r2.stage, r2.revision && r2.revision.by], ["am", "BizFin"], "BizFin can send it back to the Area Manager");
   devClick(doc, "lmfm:am-ok:hub-aqt");
+  check(devText(doc).indexOf("Approve & send to captain") >= 0, "repriced within the ceiling, the CH approves it");
   devClick(doc, "lmfm:ch-ok:hub-aqt");
-  eq(H.lmfmStatus(hub("hub-aqt")), "agree", "repriced within the ceiling, the Cluster Head approves it");
+  eq(H.lmfmStatus(hub("hub-aqt")), "agree", "to the captain");
+  check(devText(doc).indexOf("Captain agrees to the FM rate card") >= 0, "and the simulator can agree for the captain");
+  devClick(doc, "lmfm:agree:hub-aqt");
+  eq(H.lmfmStatus(hub("hub-aqt")), "setup", "which starts FM activation");
+  devClick(doc, "lmfm:setup:hub-aqt");
+  eq(H.lmfmStatus(hub("hub-aqt")), "live", "and Force success finishes it");
+  asCaptain();
+  check(cardText("hub-aqt").indexOf("LM + FM Captain") >= 0, "the captain sees the hub as LM + FM");
+
+  /* --- every request carries a New FM or LM as FM tag against its ID --- */
+  asAdmin("am");
+  const rows = [...doc.querySelectorAll(".ap-table tbody tr")].filter(tr => tr.querySelector("[data-apopen]"));
+  check(rows.length > 1 && rows.every(tr => tr.querySelectorAll('[data-testid="ap-newfm-tag"],[data-testid="ap-lmfm-tag"]').length === 1),
+        "every row in the Area Manager's list has one tag");
+  check(rows.some(tr => (tr.querySelector('[data-testid="ap-newfm-tag"]') || {}).textContent === "New FM"),
+        "New FM for a new FM hub");
+  const newId = H.apVisibleRows().filter(x => x.kind !== "lmfm")[0].id;
+  A.adminOpen(newId);
+  check(exists(doc, '[data-testid="ap-newfm-tag"]'), "and against the request ID on the request itself");
+  A.adminOpen(r2.id);
+  check(exists(doc, '[data-testid="ap-lmfm-tag"]'), "LM as FM on an LM as FM request");
+  asAdmin("ch");
+  check([...doc.querySelectorAll(".ap-table tbody tr")].filter(tr => tr.querySelector("[data-apopen]"))
+          .every(tr => tr.querySelectorAll('[data-testid="ap-newfm-tag"],[data-testid="ap-lmfm-tag"]').length === 1),
+        "the Cluster Head's list too");
 
   api.stopTimers();
   win.close();
