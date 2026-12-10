@@ -4302,6 +4302,12 @@ function load() {
     next.bulkUpdates = Array.isArray(parsed.bulkUpdates) ? parsed.bulkUpdates : [];
     next.adminRequests = Array.isArray(parsed.adminRequests)
       ? parsed.adminRequests.map(function (x) { return apReq(x); }) : [];
+    /* a demo saved before the sample LM as FM requests existed gets them too */
+    if (next.adminRequests.length) {
+      seedLmfmRequests().reverse().forEach(function (x) {
+        if (!next.adminRequests.some(function (y) { return y.id === x.id; })) next.adminRequests.unshift(x);
+      });
+    }
     next.panel = Object.assign(blankPanel(), parsed.panel || {});
     next.panel.bank = Object.assign(blankPanel().bank, (parsed.panel || {}).bank || {});
     next.panel.gst = Object.assign(blankPanel().gst, (parsed.panel || {}).gst || {});
@@ -5015,6 +5021,28 @@ function apAmReviewed(r, am) {
   return r;
 }
 
+/* Sample LM as FM requests waiting on the Area Manager: live LM hubs of other
+   captains asking to run FM pickups, to walk through the AM's steps. */
+function seedLmfmRequest(o) {
+  var r = apReq(Object.assign({ kind:"lmfm", hubCategory:LMFM_TYPE, stage:"am", status:"pending" }, o));
+  r.am.declaredVehicle = ""; r.am.floor = o.floor || ""; r.am.landmark = "";
+  r.rate.slabs = slabsFor(LMFM_TYPE, []);
+  r.rate.touchpoint = fixedTp(LMFM_TYPE, r.city);
+  return r;
+}
+function seedLmfmRequests() {
+  return [
+    seedLmfmRequest({ id:"LMFM-40112", captain:"Suresh Naidu", phone:"+91 98860 12457",
+      hubAppId:"Live LM hub WHF", hubCode:"WHF", address:"No. 21, ITPL Main Road, Whitefield, Bengaluru",
+      pincode:"560066", mapLink:"https://maps.google.com/?q=12.9701,77.7496", liveSince:"12 Mar 2025",
+      floor:"3800", sla:"46h left" }),
+    seedLmfmRequest({ id:"LMFM-40127", captain:"Deepa Menon", phone:"+91 99805 27311",
+      hubAppId:"Live LM hub MRT", hubCode:"MRT", address:"Plot 6, Outer Ring Road, Marathahalli, Bengaluru",
+      pincode:"560037", mapLink:"https://maps.google.com/?q=12.9572,77.7008", liveSince:"04 Aug 2024",
+      floor:"2900", sla:"3h left", slaTone:"warn" })
+  ];
+}
+
 function seedAdminRequests() {
   /* OBD-78240's infra check is done — its design went to Central Admin */
   var infraDone = function (r) {
@@ -5022,7 +5050,7 @@ function seedAdminRequests() {
     r.am.vehicleReview = true;
     return r;
   };
-  return [
+  return seedLmfmRequests().concat([
     apReq({ id:"OBD-78222", captain:"Mahesh Kumar", phone:"+91 98450 22119", hubAppId:"HUB-APP-90222",
             address:"Plot 14, 4th Cross, Indiranagar, Bengaluru", pincode:"560038",
             mapLink:"https://maps.google.com/?q=12.9791,77.6402",
@@ -5093,7 +5121,7 @@ function seedAdminRequests() {
             city:"Mumbai", state:"Maharashtra", mapLink:"https://maps.google.com/?q=19.1172,72.8786",
             hubCategory:"mall", rate:{ payoutType:"Combined", slabs:seedSlabs("3.60", "3.40"), touchpoint:"2.00" },
             stage:"ch", status:"sla_breach", sla:"6h overdue", slaTone:"warn" }))
-  ];
+  ]);
 }
 
 /* Split payouts are not supported yet — the option is shown disabled, and the
@@ -10657,6 +10685,13 @@ var A = {
       runLmfmFanout(hubId);
       return;
     }
+    A.lmfmDecide(step, r, h);
+  },
+  /* The same, for a sample request whose hub belongs to another captain. */
+  lmfmSimReq: function (step, reqId) { A.lmfmDecide(step, apById(reqId), null); },
+
+  /* A desk's decision on an LM as FM request, from the simulator. */
+  lmfmDecide: function (step, r, h) {
     if (!r || r.settled) return;
     var decide = function (d) {
       var keep = S.admin.selected;
@@ -10665,7 +10700,7 @@ var A = {
     };
     if (r.stage === "am" && (step === "am-ok" || step === "am-over")) {
       AM_GATES.forEach(function (x) { r.am.gates[x.id] = true; });
-      r.am.maxVehicle = h.maxVehicle || "2.2MT_4W_Bolero";
+      r.am.maxVehicle = (h && h.maxVehicle) || "2.2MT_4W_Bolero";
       Object.assign(r.design, { fmsc:"SSY", validated:true, sent:true, approved:true });
       r.rate.slabs = slabsFor(LMFM_TYPE, r.rate.slabs).map(function (sl, i) {
         var c = apSlabCeiling(r, sl);
@@ -12806,23 +12841,32 @@ function devActions() {
 /* Dev panel, LM as FM: stand in for the Area Manager, Cluster Head and BizFin
    on each hub's request, then the captain agreeing, then FM activation. Shown in
    the Captain Hub and in the admin panel. */
+/* The desk an open LM as FM request sits with, and its buttons. `act` is the
+   dev action prefix and target, e.g. "lmfm::hub-beu" → "lmfm:am-ok:hub-beu". */
+function lmfmDeskGroup(r, pre, target) {
+  var a = function (step) { return pre + ":" + step + ":" + target; };
+  if (r.stage === "am") {
+    return { title: "Area Manager · " + r.id, html:
+      devBtn("Approve, rates within ceiling", a("am-ok"), "ok") +
+      devBtn("Approve, rates above ceiling", a("am-over"), "warn") +
+      devBtn("Reject the request", a("am-reject"), "bad") };
+  }
+  if (r.stage === "ch") {
+    return { title: "Cluster Head · " + r.id, html:
+      devBtn(r.rateEscalated ? "Raise to BizFin" : "Approve & send to captain", a("ch-ok"), "ok") +
+      devBtn("Send back to the Area Manager", a("ch-back"), "bad") };
+  }
+  return { title: "BizFin · " + r.id, html:
+    devBtn("Approve the rates", a("biz-ok"), "ok") +
+    devBtn("Send back to the Area Manager", a("biz-back"), "bad") };
+}
 function lmfmDevGroups(inAdmin) {
   var groups = [];
   (S.hubs || []).forEach(function (h) {
     var st = lmfmStatus(h), r = lmfmReq(h), arg = ":" + h.id, html = "", title = "LM as FM · " + h.code;
-    if (st === "review" && r.stage === "am") {
-      title = "Area Manager · " + r.id;
-      html = devBtn("Approve, rates within ceiling", "lmfm:am-ok" + arg, "ok") +
-             devBtn("Approve, rates above ceiling", "lmfm:am-over" + arg, "warn") +
-             devBtn("Reject the request", "lmfm:am-reject" + arg, "bad");
-    } else if (st === "review" && r.stage === "ch") {
-      title = "Cluster Head · " + r.id;
-      html = devBtn(r.rateEscalated ? "Raise to BizFin" : "Approve & send to captain", "lmfm:ch-ok" + arg, "ok") +
-             devBtn("Send back to the Area Manager", "lmfm:ch-back" + arg, "bad");
-    } else if (st === "review" && r.stage === "central") {
-      title = "BizFin · " + r.id;
-      html = devBtn("Approve the rates", "lmfm:biz-ok" + arg, "ok") +
-             devBtn("Send back to the Area Manager", "lmfm:biz-back" + arg, "bad");
+    if (st === "review") {
+      var g = lmfmDeskGroup(r, "lmfm", h.id);
+      title = g.title; html = g.html;
     } else if (st === "agree") {
       title = "Captain · " + r.id;
       html = devBtn("Captain agrees to the FM rate card", "lmfm:agree" + arg, "ok") +
@@ -12840,6 +12884,16 @@ function lmfmDevGroups(inAdmin) {
     }
     groups.push({ title: title, html: html });
   });
+  /* the sample requests, whose hubs belong to other captains */
+  if (inAdmin) {
+    S.adminRequests.forEach(function (r) {
+      if (r.kind !== "lmfm" || r.settled || hubById(r.hubId)) return;
+      var g = lmfmDeskGroup(r, "lmfmr", r.id);
+      groups.push({ title: g.title, html: g.html +
+        '<p class="dnone">Sample LM as FM request for hub ' + esc(r.hubCode) + ' (' + esc(r.captain) +
+        '). Or open it from the list and decide it yourself.</p>' });
+    });
+  }
   return groups;
 }
 
@@ -13022,6 +13076,7 @@ function devDo(cmd) {
     case "bgv": A.bgvSet(arg); break;
     case "amapp": A.amRejectApp(); break;
     case "lmfm": A.lmfmSim(parts[1], parts.slice(2).join(":")); break;
+    case "lmfmr": A.lmfmSimReq(parts[1], parts.slice(2).join(":")); break;
     case "nogst":
       if (arg === "gstin") A.amNoGstGstin();
       else A.chNoGstDecide(arg === "approve");

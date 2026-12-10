@@ -550,6 +550,12 @@ in the admin panel: the Area Manager (approve within or above the ceiling, or re
 Cluster Head (approve, raise to BizFin, or send back), BizFin (approve or send back), the
 captain agreeing to the FM rate card, and FM activation (force a failure or success).
 
+The Area Manager's desk also starts with two sample LM as FM requests from other captains'
+live LM hubs, **LMFM-40112** (Whitefield, WHF) and **LMFM-40127** (Marathahalli, MRT), so the
+AM's steps can be walked through without first opting in as a captain. Decide them in the
+panel, or move them on from the simulator. A demo saved before they existed picks them up
+on reload.
+
 An Area Manager rejection tells the captain to contact their Area Manager for any details;
 once they acknowledge it, the hub can ask again.
 
@@ -1006,7 +1012,7 @@ build from.
 npm install && npm test
 ```
 
-**2311 assertions across 42 groups:**
+**2324 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1271,8 +1277,9 @@ npm install && npm test
    card and the go-live pointers, kept across a reload; an Area Manager rejection the captain
    acknowledges and can ask again after; the admin panel's simulator taking an above-ceiling
    card through the Area Manager, Cluster Head and BizFin, sent back, repriced, agreed and
-   activated; and a New FM or LM as FM tag on every request in the AM and CH lists and on the
-   request itself
+   activated; a New FM or LM as FM tag on every request in the AM and CH lists and on the
+   request itself; and the two sample LM as FM requests on the AM's desk, one taken through the
+   AM's steps in the panel and one through the AM, CH and BizFin from the simulator
 
 Six notes on how the tests drive the app:
 

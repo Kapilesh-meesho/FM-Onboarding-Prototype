@@ -2064,7 +2064,8 @@ async function testAdminPanel() {
      "AM has its own requests, captains\u2019 hub edits, and rate card updates");
 
   const amRows = [...doc.querySelectorAll("[data-apopen]")].map(b => b.getAttribute("data-apopen"));
-  check(amRows.length === 3, "three AM-stage requests listed");
+  eq(amRows, ["LMFM-40112", "LMFM-40127", "OBD-78222", "OBD-78231", "OBD-78240"],
+     "five AM-stage requests listed: two sample LM as FM conversions and three new FM hubs");
   /* --- status is only ever Pending or SLA breach --- */
   eq(Object.keys(api.config.AP_STATUS), ["pending","sla_breach"],
      "there are exactly two statuses");
@@ -6433,6 +6434,36 @@ async function testLmAsFm() {
   check([...doc.querySelectorAll(".ap-table tbody tr")].filter(tr => tr.querySelector("[data-apopen]"))
           .every(tr => tr.querySelectorAll('[data-testid="ap-newfm-tag"],[data-testid="ap-lmfm-tag"]').length === 1),
         "the Cluster Head's list too");
+
+  /* --- sample LM as FM requests waiting on the Area Manager --- */
+  asAdmin("am");
+  const tagOf = (id) => sel(doc, '[data-apopen="' + id + '"]').closest("tr").querySelector('[data-testid="ap-lmfm-tag"]');
+  check(!!tagOf("LMFM-40112") && !!tagOf("LMFM-40127"), "the Area Manager has two sample LM as FM requests pending");
+  const s1 = H.apById("LMFM-40112");
+  eq([s1.stage, s1.hubCode, s1.hubCategory, s1.rate.payoutType], ["am", "WHF", "lm_as_fm", "Combined"],
+     "a live LM hub's request, with its own code, LM as FM and Combined");
+  A.adminOpen("LMFM-40112");
+  check(exists(doc, '[data-testid="ap-lmfm-note"]') && txt(doc).indexOf("running since 12 Mar 2025") >= 0,
+        "the Area Manager sees it's a live LM hub");
+  [...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))]
+    .forEach(g => clickSel(doc, '[data-gate="' + g + '"][data-val="yes"]'));
+  A.setMaxVehicle("2.2MT_4W_Bolero");
+  click(doc, "am-to-design");
+  check($(doc, "am-onboarding").disabled, "and walks it through the same steps: carting design");
+  type(doc, "am-fmsc", "SSY");
+  click(doc, "am-design-validate");
+  click(doc, "am-design-send");
+  priceAllSlabs(api, "5.00");
+  click(doc, "ap-approve");
+  eq(s1.stage, "ch", "then the rate card, on to the Cluster Head");
+  const s2 = H.apById("LMFM-40127");
+  check(devText(doc).indexOf("Area Manager · LMFM-40127") >= 0, "the simulator can act on a sample request too");
+  devClick(doc, "lmfmr:am-over:LMFM-40127");
+  eq([s2.stage, s2.rateEscalated], ["ch", true], "the Area Manager approving it above the ceiling");
+  devClick(doc, "lmfmr:ch-ok:LMFM-40127");
+  devClick(doc, "lmfmr:biz-ok:LMFM-40127");
+  eq(s2.settled, "approved", "then the Cluster Head and BizFin");
+  check(devText(doc).indexOf("LMFM-40127") < 0, "after which it leaves the simulator");
 
   api.stopTimers();
   win.close();
