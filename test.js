@@ -6238,8 +6238,8 @@ async function testLmAsFm() {
         "describing the extra income from riders doing seller pickups");
   check(pop().indexOf("Potential rate card in Bengaluru") >= 0, "with the potential rate card for the hub's city");
   const pot = sel(doc, '[data-testid="lmfm-potential"]').textContent;
-  check(pot.indexOf("₹6.00 / shipment") >= 0 && pot.indexOf("₹6.00 / touchpoint") >= 0,
-        "at the LM as FM ceilings in Bengaluru");
+  check(pot.indexOf("₹6.00 / shipment") >= 0, "at the LM as FM ceilings in Bengaluru");
+  check(pot.indexOf("ouchpoint") < 0, "with no touchpoint rate: that goes to the pilots");
   check(sel(doc, '[data-testid="lmfm-disclaimer"]').textContent.indexOf("Subject to your Area Manager’s approval") >= 0,
         "with the disclaimer that the rate card is subject to the Area Manager's approval");
   check(pop().indexOf("Area Manager") >= 0 && pop().indexOf("Cluster Head approves") >= 0,
@@ -6303,8 +6303,14 @@ async function testLmAsFm() {
   /* --- the Cluster Head approves --- */
   asAdmin("ch");
   A.adminOpen(r.id);
-  clickSel(doc, '[data-rating="5"]');
-  eq($(doc, "ap-approve").textContent, "Approve & send to captain →", "the Cluster Head approves it to the captain");
+  /* OP-03, option (b): the captain already runs the hub, so there is no
+     interview or rating, only the rate card and a reason to send it back */
+  check(exists(doc, '[data-testid="ch-no-interview"]'), "the Cluster Head review says there's no interview");
+  check(!exists(doc, "#ch-mode") && !exists(doc, "#ch-date") && !exists(doc, "#ch-notes") &&
+        !exists(doc, "[data-rating]"), "with no interview fields and no rating");
+  check(exists(doc, '[data-testid="ch-rate-readonly"]') && exists(doc, "#ch-reason"),
+        "but the read-only rate card and a reason to send it back are there");
+  eq($(doc, "ap-approve").textContent, "Approve & send to captain →", "the Cluster Head approves it to the captain without rating");
   click(doc, "ap-approve");
   eq(r.settled, "approved", "and it's approved");
 
@@ -6315,9 +6321,22 @@ async function testLmAsFm() {
   check(exists(doc, '[data-testid="lmfm-agree-page"]'), "which opens it");
   check(sel(doc, '[data-testid="lmfm-card"]').textContent.indexOf("₹5.50 / shipment") >= 0,
         "at the rates the Area Manager set");
-  check(disabled(doc, "lmfm-agree-go"), "agreeing needs the tick");
+  const tent = sel(doc, '[data-testid="lmfm-tentative"]').textContent;
+  check(tent.indexOf("Up to") >= 0 && tent.indexOf("₹6.00 / shipment") >= 0,
+        "beside the tentative rate card the captain saw when they asked");
+  const agreeText = sel(doc, '[data-testid="lmfm-agree-page"]').textContent;
+  check(agreeText.indexOf("ouchpoint") < 0 && !exists(doc, '[data-testid="combined-blurb"]'),
+        "neither card has a touchpoint rate");
+  check(exists(doc, '[data-testid="lmfm-terms"]') &&
+        sel(doc, '[data-testid="lmfm-terms"]').textContent.indexOf("Your last mile agreement and last mile rates don’t change") >= 0,
+        "the terms and conditions are on the page");
+  check(disabled(doc, "lmfm-agree-go"), "agreeing needs both ticks");
   setCheck(doc, "lmfm-agree-check", true);
+  check(disabled(doc, "lmfm-agree-go"), "the rate card tick alone isn't enough");
+  setCheck(doc, "lmfm-terms-check", true);
+  check(!disabled(doc, "lmfm-agree-go"), "with the terms accepted too, the captain can agree");
   click(doc, "lmfm-agree-go");
+  check((hub("hub-beu").lmfm.termsAgreed || []).length > 0, "the terms agreed to are kept with the hub");
   api.stopTimers();
   eq(api.state.panel.section, "lmfmact", "agreeing opens FM activation, as in FM onboarding");
   const actText = () => sel(doc, '[data-testid="lmfm-act-page"]').textContent.replace(/\s+/g, " ");
@@ -6365,6 +6384,8 @@ async function testLmAsFm() {
   eq(api.state.panel.section, "hubs", "and leads back to My Hubs");
   check(cardText("hub-beu").indexOf("LM + FM Captain") >= 0, "it's listed as LM + FM");
   check(card("hub-beu").querySelector('[data-testid="hub-rate"]') !== null, "with its FM rate card");
+  check(card("hub-beu").querySelector('[data-testid="hub-rate"]').textContent.indexOf("ouchpoint") < 0,
+        "which has no touchpoint rate for the captain");
   eq(hub("hub-beu").category, "lm_as_fm", "as an LM as FM hub");
   check(cardText("hub-beu").indexOf("Manage Pickup") >= 0 && cardText("hub-beu").indexOf("RHL trip") >= 0,
         "the captain gets the go-live pointers");

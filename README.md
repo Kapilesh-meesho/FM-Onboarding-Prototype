@@ -512,7 +512,9 @@ them, but they are explicitly marked out of scope rather than faked.
 An active LM hub's **Edit hub details**, once expanded, ends with **Opt for LM as FM**. It
 opens a window that explains the extra income (the hub's riders pick up from sellers nearby
 between delivery runs, with their own capacity so pickups don't use the delivery allocation),
-shows the potential rate card in the hub's city (the LM as FM ceilings, as "up to" rates), and
+shows the potential rate card in the hub's city (the LM as FM ceilings, as "up to" rates, with no
+touchpoint rate: on an LM as FM hub the touchpoint rate goes to the pilots, so no captain view of
+an LM as FM rate card shows one), and
 says the rate card is subject to the Area Manager's approval and the request to the Area
 Manager's and Cluster Head's. The captain ticks the agreement and sends it.
 
@@ -528,9 +530,14 @@ onboarding, **LM as FM** for a converting LM hub.
   onboarding.
 - **Rate card**: no hub type or payout type to pick. Both are fixed: LM as FM, Combined.
 
-Then the Cluster Head, and BizFin above the ceiling, exactly as for an onboarding request,
-sends-back included. Once approved, the captain agrees to the FM rate card from the hub card.
-Agreeing opens **FM activation**, the same screen as FM onboarding's activation, with three
+Then the Cluster Head, and BizFin above the ceiling, as for an onboarding request,
+sends-back included. The Cluster Head's review is shorter than an onboarding's: the captain
+already runs the hub, so there is no interview and no rating, only the read-only rate card and a
+reason for sending it back. Once approved, the captain opens **FM rate card and agreement** from
+the hub card. It shows the tentative rate card they saw when they asked (kept with the request)
+beside the one the Area Manager set, then the terms and conditions for FM pickups, and two
+acceptances, the rate card and the terms, as in FM onboarding's Agreements. Agreeing opens
+**FM activation**, the same screen as FM onboarding's activation, with three
 steps: **Hub profile update**, **Partner ID** and **Agreements** ("Your signed agreements are
 saved."). The steps run one after another; a failure pauses activation at that step, and
 **Resume activation** carries on from it. The hub card says whether activation is in progress
@@ -1270,8 +1277,10 @@ npm install && npm test
    the approvals, with Send request waiting on the tick; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
    the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
-   hub type or payout on the rate card; the Cluster Head approving to the captain; the captain
-   agreeing to the FM rate card, which opens FM activation with its three steps and none of
+   hub type or payout on the rate card; the Cluster Head approving to the captain with no
+   interview or rating; no touchpoint rate in any captain view; the captain seeing the
+   tentative rate card beside the Area Manager's, and the terms, and agreeing only with both
+   ticks, which opens FM activation with its three steps and none of
    the systems behind them named; a failure that pauses it, shown on the hub card and the
    request, and a resume that finishes it with a Partner ID; the hub going LM + FM with its rate
    card and the go-live pointers, kept across a reload; an Area Manager rejection the captain

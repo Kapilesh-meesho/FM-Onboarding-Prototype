@@ -3202,7 +3202,8 @@ function blankPanel() {
     rateHub:null, ratePage:0,  // a hub's rate card history, and the page of it shown
     rateUpdateId:null, rateAgreeChecked:false,  // a rate card update the captain is reviewing
     lmfm:{ hubId:null, agree:false },          // the "Opt for LM as FM" window, and its tick
-    lmfmHub:null, lmfmAgreeChecked:false       // an approved FM rate card the captain is agreeing to
+    lmfmHub:null, lmfmAgreeChecked:false,      // an approved FM rate card the captain is agreeing to
+    lmfmTermsChecked:false                     // and the FM pickup terms and conditions
   };
 }
 
@@ -4777,7 +4778,7 @@ var ADMIN_ROLES = {
   },
   ch: {
     id:"ch", label:"Cluster Head", short:"CH", icon:"👥",
-    desc:"Interview the captain, review the rate card, and approve, reject or raise it to BizFin.",
+    desc:"Interview new captains, review rate cards, and approve, reject or raise them to BizFin.",
     cta:"Continue as CH →",
     person:{ name:"Rakesh Sharma", email:"rakesh.sharma@meesho.com", scope:"Cluster: Bengaluru Urban East" },
     title:"FM Onboarding",
@@ -5531,20 +5532,17 @@ function canOptLmfm(h) {
   return !!h && h.role === "LM" && h.status === "active" && !lmfmStatus(h);
 }
 function lmfmCity(h) { return cityKey(hubCity(h)) || "Bengaluru"; }
-/* The most the hub could earn per slab: the LM as FM ceilings in its city. */
+/* The most the hub could earn per slab: the LM as FM ceilings in its city. This
+   is the tentative rate card the captain sees before asking, and is kept on the
+   request so the agreement can show it beside the one the Area Manager set. */
+function lmfmPotentialCard(h) {
+  var row = ceilingRow(LMFM_TYPE, lmfmCity(h)) || [];
+  return { slabs:slabBands(LMFM_TYPE).map(function (b, i) {
+    return { from:b.from, to:b.to, rate:row[i] == null ? "" : (+row[i]).toFixed(2) };
+  }) };
+}
 function lmfmPotentialHtml(h) {
-  var city = lmfmCity(h), bands = slabBands(LMFM_TYPE), row = ceilingRow(LMFM_TYPE, city) || [];
-  return '<table class="rate-tbl" data-testid="lmfm-potential"><thead><tr>' +
-      '<th>Slab</th><th>Orders</th><th class="num">Up to</th></tr></thead><tbody>' +
-    bands.map(function (b, i) {
-      var to = String(b.to).trim();
-      return '<tr><td>Slab ' + (i + 1) + '</td><td>' + esc(fmtOrders(b.from)) +
-        (to ? ' – ' + esc(fmtOrders(to)) : ' and above') + '</td>' +
-        '<td class="num">' + (row[i] == null ? "-" : '₹' + esc((+row[i]).toFixed(2)) + ' / shipment') + '</td></tr>';
-    }).join("") +
-    '<tr class="tp"><td colspan="2">Touchpoint rate</td><td class="num">₹' + esc(fixedTp(LMFM_TYPE, city)) +
-      ' / touchpoint</td></tr>' +
-  '</tbody></table>';
+  return rateTableHtml(lmfmPotentialCard(h), "lmfm-potential", { head:"Up to", noTp:true });
 }
 /* The rate card the Area Manager set, as the captain sees it to agree. */
 function lmfmCard(r) {
@@ -5642,36 +5640,66 @@ function lmfmHubRows(h) {
     'Got it</button></div>');
 }
 
-/* The approved FM rate card, for the captain to agree to. */
+/* The terms a captain agrees to with the FM rate card, for FM pickups at a
+   converted LM hub. Their LM agreement stays as it is. */
+var LMFM_TERMS = [
+  "These terms add FM pickups to your hub. Your last mile agreement and last mile rates don’t change.",
+  "You are paid for every FM pickup shipment at the rate for your hub’s order slab, as set in your FM rate card.",
+  "FM pickups have their own capacity at the hub. Don’t use your delivery capacity for them.",
+  "Use Manage Pickup for seller pickups. Keep forward bags and RTO bags physically apart, and put both on the same challan.",
+  "Only pilots who have opted in to FM work at your hub can do FM pickups.",
+  "A parcel lost or damaged while at your hub is handled as per VALMO’s loss policy.",
+  "VALMO may propose a revised FM rate card, with the date it would apply from. It applies only once you agree to it.",
+  "To stop FM pickups at this hub, speak to your Area Manager. Either side can end FM pickups with 30 days’ written notice.",
+  "Your acceptance is recorded with the date and time, for your records."
+];
+/* The approved FM rate card, for the captain to agree to: the tentative card
+   they saw when they asked beside the one the Area Manager set, then the terms,
+   and both acceptances. */
 function panelLmfmAgree() {
   var h = hubById(S.panel.lmfmHub), r = lmfmReq(h);
   var back = '<button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" ' +
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   var crumbs = '<div class="crumbs">My Profile<span class="sep">›</span>My Hubs' +
-    '<span class="sep">›</span><b>FM rate card</b></div>';
+    '<span class="sep">›</span><b>FM rate card and agreement</b></div>';
   if (!h || !r || lmfmStatus(h) !== "agree") {
     return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card</h2>' +
       '<div class="rs-empty"><b>There’s nothing to agree to here</b><span>Head back to My Hubs.</span></div>';
   }
-  var ok = S.panel.lmfmAgreeChecked;
-  return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card</h2>' +
+  var rateOkd = S.panel.lmfmAgreeChecked, termsOk = S.panel.lmfmTermsChecked;
+  var tentative = h.lmfm.potential || lmfmPotentialCard(h);
+  return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card and agreement</h2>' +
     '<div class="pcard" style="max-width:760px" data-testid="lmfm-agree-page"><div style="padding:24px 24px">' +
       '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
       '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:16px;line-height:24px">' +
         esc(h.name) + '</b>' +
       '<div class="notice info" style="margin-bottom:16px"><b>FM pickups approved</b>Your Area Manager and ' +
-        'Cluster Head approved FM pickups at this hub, at the rates below. Your last mile rates don’t ' +
-        'change.</div>' +
-      rateTableHtml(lmfmCard(r), "lmfm-card") +
-      '<div class="notice info" data-testid="combined-blurb" style="margin-top:16px"><b>Combined rate card</b>' +
-        'You get your order rate plus the touchpoint rate, paid together.</div>' +
-      '<label class="check-row" style="margin:8px 0 16px">' +
-        '<input type="checkbox" id="lmfm-agree-check"' + (ok ? ' checked' : '') + '>' +
-        '<span class="cl"><b>I have read the FM rate card and agree to it</b>' +
+        'Cluster Head approved FM pickups at this hub. Your Area Manager set the rates after checking the ' +
+        'hub. Your last mile rates don’t change.</div>' +
+      '<div class="rate-cmp">' +
+        '<div><span class="cap">Shown when you asked · tentative</span>' +
+          rateTableHtml(tentative, "lmfm-tentative", { head:"Up to", noTp:true }) + '</div>' +
+        '<div><span class="cap">Set by your Area Manager · your FM rate card</span>' +
+          rateTableHtml(lmfmCard(r), "lmfm-card", { noTp:true }) + '</div>' +
+      '</div>' +
+      '<span class="cap" style="display:block;font-size:11px;font-weight:700;color:var(--cyan-label);' +
+        'margin:8px 0 8px;line-height:16px">Terms and conditions</span>' +
+      '<div class="scrollbox" data-testid="lmfm-terms">' +
+        '<p><b>FM pickups at hub ' + esc(h.code) + '</b></p>' +
+        LMFM_TERMS.map(function (t, i) { return '<p>' + (i + 1) + '. ' + esc(t) + '</p>'; }).join("") +
+        '<p><b>End of terms.</b></p>' +
+      '</div>' +
+      '<label class="check-row" style="margin:0 0 12px">' +
+        '<input type="checkbox" id="lmfm-agree-check"' + (rateOkd ? ' checked' : '') + '>' +
+        '<span class="cl"><b>I accept the FM rate card set by my Area Manager</b>' +
         '<span>It applies to FM pickups at this hub from the day they start.</span></span></label>' +
+      '<label class="check-row" style="margin:0 0 16px">' +
+        '<input type="checkbox" id="lmfm-terms-check"' + (termsOk ? ' checked' : '') + '>' +
+        '<span class="cl"><b>I have read and accept the terms and conditions</b>' +
+        '<span>Both acceptances are saved with your agreement.</span></span></label>' +
       '<div style="display:flex;justify-content:flex-end">' +
-        '<button class="btn btn-primary" id="lmfm-agree-go"' + (ok ? '' : ' disabled') + '>' +
-          'Agree to FM rate card</button></div>' +
+        '<button class="btn btn-primary" id="lmfm-agree-go"' + (rateOkd && termsOk ? '' : ' disabled') + '>' +
+          'Agree and set up FM pickups</button></div>' +
       '<p style="margin:16px 0 0;font-size:12px;color:var(--muted);line-height:16px">Questions about these ' +
         'rates? Call your Area Manager, ' + esc(AM_CONTACT.name) + ', on <a href="tel:' + esc(AM_CONTACT.phone) +
         '" style="color:var(--cyan-ink);font-weight:700;text-decoration:none">' + esc(AM_CONTACT.phone) + '</a>.</p>' +
@@ -5844,19 +5872,26 @@ function hubCard(h) {
 }
 
 /* A rate card as a table: every slab with its rate, then the touchpoint rate. */
-function rateTableHtml(card, testid) {
+/* opts.noTp leaves out the touchpoint row: an LM as FM hub's captain is paid per
+   shipment only, and the touchpoint rate goes to the pilots. opts.head names the
+   rate column ("Up to" for rates that aren't set yet). */
+function rateTableHtml(card, testid, opts) {
+  opts = opts || {};
   return '<table class="rate-tbl"' + (testid ? ' data-testid="' + testid + '"' : '') + '><thead><tr>' +
-      '<th>Slab</th><th>Orders</th><th class="num">Rate</th></tr></thead><tbody>' +
+      '<th>Slab</th><th>Orders</th><th class="num">' + esc(opts.head || "Rate") + '</th></tr></thead><tbody>' +
     (card.slabs || []).map(function (sl, i) {
       var to = String(sl.to).trim();
       return '<tr><td>Slab ' + (i + 1) + '</td><td>' + esc(fmtOrders(sl.from)) +
         (to ? ' – ' + esc(fmtOrders(to)) : ' and above') + '</td>' +
-        '<td class="num">₹' + esc(sl.rate) + ' / shipment</td></tr>';
+        '<td class="num">' + (rateOk(sl.rate) ? '₹' + esc(sl.rate) + ' / shipment' : '-') + '</td></tr>';
     }).join("") +
+    (opts.noTp ? '' :
     '<tr class="tp"><td colspan="2">Touchpoint rate</td><td class="num">₹' + esc(card.touchpoint || "-") +
-      ' / touchpoint</td></tr>' +
+      ' / touchpoint</td></tr>') +
   '</tbody></table>';
 }
+/* A hub whose captain sees no touchpoint rate: an LM as FM hub. */
+function noTpHub(h) { return !!h && (h.category === LMFM_TYPE || isLmfm(h)); }
 
 /* The hub's rate card on My Hubs: the card in force, the day it took effect,
    any change already published for a later day, and the way into the past. */
@@ -5869,7 +5904,7 @@ function hubRateSection(h) {
     '<div class="rs-hd"><div><span class="k">Rate card</span>' +
       '<b>In force since ' + esc(fmtIso(cur.effectiveFrom)) + '</b></div>' +
       '<button class="btn btn-ghost" data-ratehist="' + esc(h.id) + '">View historic rate card updates</button></div>' +
-    rateTableHtml(cur, "hub-rate-table") +
+    rateTableHtml(cur, "hub-rate-table", { noTp:noTpHub(h) }) +
     (ask
       ? '<div class="notice warn" data-testid="hub-rate-ask" style="margin:12px 0 0"><b>Updated rates to agree</b>' +
         'Your Area Manager has updated this hub’s rates, from ' + esc(fmtIso(ask.effectiveFrom)) +
@@ -5881,7 +5916,7 @@ function hubRateSection(h) {
       ? '<div class="notice info" data-testid="hub-rate-next" style="margin:12px 0 0"><b>New rates from ' +
         esc(fmtIso(next.effectiveFrom)) + '</b>' + (next.agreedOn ? 'You agreed on ' + esc(next.agreedOn) + '. '
                                                                  : 'Published on ' + esc(fmtIso(next.publishedOn)) + '. ') +
-        'Your current rates apply until then.' + rateTableHtml(next, "hub-rate-next-table") + '</div>'
+        'Your current rates apply until then.' + rateTableHtml(next, "hub-rate-next-table", { noTp:noTpHub(h) }) + '</div>'
       : '') +
   '</div>';
 }
@@ -5902,7 +5937,7 @@ function panelRateAgree() {
     ? statusBlock("ok", "Updated rate card agreed",
         "You agreed on " + (u.agreedOn || u.publishedOn) + ". The new rates apply from " + fmtIso(u.effectiveFrom) +
         "; your current rates apply until then.") +
-      rateTableHtml(u.to, "rate-agreed-table") +
+      rateTableHtml(u.to, "rate-agreed-table", { noTp:noTpHub(h) }) +
       '<div style="display:flex;justify-content:flex-end;gap:12px;margin-top:16px">' +
         '<button class="btn btn-ghost" data-ratehist="' + esc(h.id) + '">View historic rate card updates</button>' +
         '<button class="btn btn-primary" id="hub-back-hubs-2">Back to My Hubs</button></div>'
@@ -5911,12 +5946,13 @@ function panelRateAgree() {
         esc(fmtIso(u.effectiveFrom)) + ' once you agree, or from the day you agree if that’s later. ' +
         'Until then your current rates apply.</div>' +
       '<div class="rate-cmp">' +
-        '<div><span class="cap">Current</span>' + rateTableHtml(cur, "rate-current") + '</div>' +
+        '<div><span class="cap">Current</span>' + rateTableHtml(cur, "rate-current", { noTp:noTpHub(h) }) + '</div>' +
         '<div><span class="cap">Updated · from ' + esc(fmtIso(u.effectiveFrom)) + '</span>' +
-          rateTableHtml(u.to, "rate-new") + '</div>' +
+          rateTableHtml(u.to, "rate-new", { noTp:noTpHub(h) }) + '</div>' +
       '</div>' +
+      (noTpHub(h) ? '' :
       '<div class="notice info" data-testid="combined-blurb"><b>Combined rate card</b>' +
-        'You get your order rate plus the touchpoint rate, paid together.</div>' +
+        'You get your order rate plus the touchpoint rate, paid together.</div>') +
       '<label class="check-row" style="margin:8px 0 16px">' +
         '<input type="checkbox" id="rate-agree-check"' + (S.panel.rateAgreeChecked ? ' checked' : '') + '>' +
         '<span class="cl"><b>I have read the updated rate card and agree to it</b>' +
@@ -5969,7 +6005,7 @@ function panelRateHistory() {
         (v.source === "onboarding" ? 'Agreed when the hub was onboarded'
          : v.agreedOn ? 'You agreed on ' + esc(v.agreedOn)
          : 'Published on ' + esc(fmtIso(v.publishedOn))) + '</span></div>' + chip + '</div>' +
-      rateTableHtml(v) + '</div>';
+      rateTableHtml(v, "", { noTp:noTpHub(h) }) + '</div>';
   }).join("");
   return crumbs +
     '<h2 class="hub-h1"><button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>Rate card history</h2>' +
@@ -6859,15 +6895,52 @@ function apChDetail(r) {
   var stars = [1,2,3,4,5].map(function (n) {
     return '<button data-rating="' + n + '"' + (c.rating === n ? ' class="on"' : '') + '>' + n + '</button>';
   }).join("");
-  var canApprove = c.rating >= 4;
+  /* An LM as FM captain already runs this hub, so the Cluster Head gives a
+     shorter approval: no interview and no rating, just the rate card. */
+  var lmfm = r.kind === "lmfm";
+  var canApprove = lmfm || c.rating >= 4;
 
   var left = '<div class="ap-panel">' +
     '<div class="ph"><div><b>Cluster Head review</b>' +
-      '<span>Approve only when rating is 4 or 5. Rating 1–3 requires rejection reason.</span></div>' +
-      (c.rating ? '<span class="st ' + (canApprove ? "green" : "amber") + '">Rating ' + c.rating + '</span>'
-                : '<span class="st grey">Not rated</span>') + '</div>' +
+      (lmfm
+        ? '<span>The captain already runs this hub, so there is no interview or rating. ' +
+          'Check the rate card and decide.</span></div><span class="st grey" data-testid="ch-no-interview">' +
+          'No interview</span>'
+        : '<span>Approve only when rating is 4 or 5. Rating 1–3 requires rejection reason.</span></div>' +
+          (c.rating ? '<span class="st ' + (canApprove ? "green" : "amber") + '">Rating ' + c.rating + '</span>'
+                    : '<span class="st grey">Not rated</span>')) + '</div>' +
     '<div class="ap-form">' +
-      '<div class="grid2">' +
+      (lmfm ? '' : apChInterview(c, sel2, stars)) +
+      '<div class="fl"><label>Reason</label><div class="box">' +
+        '<input id="ch-reason" placeholder="' + (lmfm ? 'Needed to send it back to the Area Manager'
+          : 'Required for rating 1–3') + '" value="' + esc(c.reason) + '"></div></div>' +
+      '<div style="margin:4px 0 20px"><span style="display:block;font-size:11px;font-weight:700;' +
+        'color:var(--cyan-label);margin-bottom:8px;line-height:16px">Rate card (set by the Area Manager)</span>' +
+        '<div class="kv" data-testid="ch-rate-readonly">' + apRateCardRows(r) + '</div></div>' +
+      (r.rateEscalated
+        ? '<div class="notice warn" data-testid="ch-rate-escalated">' +
+          '<b>Raised by the Area Manager</b>' + esc(apOverageText(r)) +
+          ' It cannot be settled here: raise it to BizFin, or reject it so the ' +
+          'Area Manager can revise it.</div>'
+        : '') +
+      (lmfm ? '' :
+      '<div class="fl"><label>Interview notes</label>' +
+        '<div class="box" style="height:auto;padding:12px 16px">' +
+        '<textarea id="ch-notes" rows="3" style="width:100%;border:none;outline:none;resize:vertical;' +
+          'font-family:inherit;font-size:13px;color:var(--ink);background:none;line-height:20px">' + esc(c.notes) + '</textarea>' +
+        '</div></div>') +
+    '</div>' +
+    apChFoot(r, canApprove) + '</div>';
+
+  return '<h2>CH review · approve request</h2>' +
+    '<p class="lede">Rate card and hub type captured here become the source of truth for agreements.</p>' +
+    '<div class="ap-detail"><div class="dl">' + left + '</div>' +
+    '<div class="dr">' + apContext(r) + apSla(r, "CH SLA", "48h SLA from request routing") + '</div></div>';
+}
+
+/* The interview half of a new FM captain's Cluster Head review. */
+function apChInterview(c, sel2, stars) {
+  return '<div class="grid2">' +
         '<div class="fl"><label>Interview mode</label>' + sel2("ch-mode", c.mode, ["Phone","In person","Video"]) + '</div>' +
         '<div class="fl"><label>Interview date</label><div class="box">' +
           '<input id="ch-date" value="' + esc(c.date) + '"></div></div>' +
@@ -6886,25 +6959,11 @@ function apChDetail(r) {
       '</div>' +
       '<div style="margin:4px 0 20px"><span style="display:block;font-size:11px;font-weight:700;' +
         'color:var(--cyan-label);margin-bottom:8px;line-height:16px">Overall rating</span>' +
-        '<div class="rating">' + stars + '</div></div>' +
-      '<div class="fl"><label>Reason</label><div class="box">' +
-        '<input id="ch-reason" placeholder="Required for rating 1–3" value="' + esc(c.reason) + '"></div></div>' +
-      '<div style="margin:4px 0 20px"><span style="display:block;font-size:11px;font-weight:700;' +
-        'color:var(--cyan-label);margin-bottom:8px;line-height:16px">Rate card (set by the Area Manager)</span>' +
-        '<div class="kv" data-testid="ch-rate-readonly">' + apRateCardRows(r) + '</div></div>' +
-      (r.rateEscalated
-        ? '<div class="notice warn" data-testid="ch-rate-escalated">' +
-          '<b>Raised by the Area Manager</b>' + esc(apOverageText(r)) +
-          ' It cannot be settled here: raise it to BizFin, or reject it so the ' +
-          'Area Manager can revise it.</div>'
-        : '') +
-      '<div class="fl"><label>Interview notes</label>' +
-        '<div class="box" style="height:auto;padding:12px 16px">' +
-        '<textarea id="ch-notes" rows="3" style="width:100%;border:none;outline:none;resize:vertical;' +
-          'font-family:inherit;font-size:13px;color:var(--ink);background:none;line-height:20px">' + esc(c.notes) + '</textarea>' +
-        '</div></div>' +
-    '</div>' +
-    '<div class="ap-foot">' +
+        '<div class="rating">' + stars + '</div></div>';
+}
+
+function apChFoot(r, canApprove) {
+  return '<div class="ap-foot">' +
       '<button class="btn btn-ghost" id="ap-back">Back to list</button>' +
       '<button class="btn btn-ghost" id="ap-save">Save draft</button>' +
       /* Reject is always available — a Cluster Head can send the rate card back
@@ -6917,12 +6976,7 @@ function apChDetail(r) {
             : '<button class="btn btn-primary" id="ap-approve">' + (r.kind === "lmfm"
                 ? 'Approve &amp; send to captain →' : 'Approve &amp; send to agreements →') + '</button>')
         : '') +
-    '</div></div>';
-
-  return '<h2>CH review · approve request</h2>' +
-    '<p class="lede">Rate card and hub type captured here become the source of truth for agreements.</p>' +
-    '<div class="ap-detail"><div class="dl">' + left + '</div>' +
-    '<div class="dr">' + apContext(r) + apSla(r, "CH SLA", "48h SLA from request routing") + '</div></div>';
+    '</div>';
 }
 
 /* --------------------------------------- read-only view of someone else's desk
@@ -6978,8 +7032,9 @@ function apZhDetail(r, role) {
           '<span class="v">' + esc(settled ? r.settled : stageLabel) + '</span></div>' +
         '<div class="row"><span class="k">Hub type</span><span class="v">' +
           esc((HUB_CATEGORIES[r.hubCategory] || {}).label || "Not set") + '</span></div>' +
+        (r.kind === "lmfm" ? '' :
         '<div class="row"><span class="k">Cluster Head rating</span><span class="v">' +
-          esc(r.ch.rating || "-") + '</span></div>' +
+          esc(r.ch.rating || "-") + '</span></div>') +
       '</div>' +
       '<div class="kv">' + apRateCardRows(r) + '</div>' +
       lmfmSetupHtml(r) +
@@ -10591,7 +10646,7 @@ var A = {
     r.rate.slabs = slabsFor(LMFM_TYPE, []);
     r.rate.touchpoint = fixedTp(LMFM_TYPE, r.city);
     S.adminRequests.unshift(r);
-    h.lmfm = { reqId:id, submittedOn:fmtDay(new Date()) };
+    h.lmfm = { reqId:id, submittedOn:fmtDay(new Date()), potential:lmfmPotentialCard(h) };
     S.panel.lmfm = { hubId:null, agree:false };
     S.panel.hubEdit = blankPanel().hubEdit;
     save(); render();
@@ -10608,22 +10663,28 @@ var A = {
   lmfmAgreeOpen: function (hubId) {
     if (lmfmStatus(hubById(hubId)) !== "agree") return;
     S.screen = "panel"; S.panel.section = "lmfmagree"; S.panel.lmfmHub = hubId;
-    S.panel.lmfmAgreeChecked = false; S.panel.bellOpen = false;
+    S.panel.lmfmAgreeChecked = false; S.panel.lmfmTermsChecked = false; S.panel.bellOpen = false;
     save(); render(); toTop();
   },
   lmfmAgreeCheck: function (v) {
     S.panel.lmfmAgreeChecked = !!v;
     var b = document.getElementById("lmfm-agree-go");
-    if (b) b.disabled = !v;
+    if (b) b.disabled = !(S.panel.lmfmAgreeChecked && S.panel.lmfmTermsChecked);
+    save();
+  },
+  lmfmTermsCheck: function (v) {
+    S.panel.lmfmTermsChecked = !!v;
+    var b = document.getElementById("lmfm-agree-go");
+    if (b) b.disabled = !(S.panel.lmfmAgreeChecked && S.panel.lmfmTermsChecked);
     save();
   },
   /* Agreed: FM activation starts, and the captain watches it run. The card
      applies once pickups start. */
   lmfmAgree: function () {
     var h = hubById(S.panel.lmfmHub);
-    if (lmfmStatus(h) !== "agree" || !S.panel.lmfmAgreeChecked) return;
+    if (lmfmStatus(h) !== "agree" || !S.panel.lmfmAgreeChecked || !S.panel.lmfmTermsChecked) return;
     lmfmStartActivation(h);
-    S.panel.lmfmAgreeChecked = false;
+    S.panel.lmfmAgreeChecked = false; S.panel.lmfmTermsChecked = false;
     S.panel.section = "lmfmact"; S.panel.lmfmHub = h.id;
     save(); render(); toTop();
     runLmfmFanout(h.id);
@@ -10708,7 +10769,7 @@ var A = {
       });
       decide("approve");
     } else if (r.stage === "am" && step === "am-reject") decide("reject");
-    else if (r.stage === "ch" && step === "ch-ok") { r.ch.rating = 5; decide(r.rateEscalated ? "central" : "approve"); }
+    else if (r.stage === "ch" && step === "ch-ok") decide(r.rateEscalated ? "central" : "approve");
     else if (r.stage === "ch" && step === "ch-back") { r.ch.reason = "Rates need another look."; decide("reject"); }
     else if (r.stage === "central" && step === "biz-ok") decide("approve");
     else if (r.stage === "central" && step === "biz-back") decide("reject");
@@ -11684,6 +11745,7 @@ function lmfmStartActivation(h) {
   var r = lmfmReq(h);
   h.lmfm.agreedOn = fmtDay(new Date());
   h.lmfm.card = lmfmCard(r);
+  h.lmfm.termsAgreed = LMFM_TERMS.slice();
   h.lmfm.act = { status:"running", done:{}, failed:false };
   if (r) r.agreedOn = h.lmfm.agreedOn;
 }
@@ -12506,6 +12568,7 @@ function bindPanel() {
   on("lmfm-submit", "click", A.lmfmSubmit);
   on("lmfm-scrim", "click", function (e) { if (e.target.id === "lmfm-scrim") A.lmfmClose(); });
   on("lmfm-agree-check", "change", function (e) { A.lmfmAgreeCheck(e.target.checked); });
+  on("lmfm-terms-check", "change", function (e) { A.lmfmTermsCheck(e.target.checked); });
   on("lmfm-agree-go", "click", A.lmfmAgree);
   on("lmfm-act-retry", "click", function () { A.lmfmActRetry(S.panel.lmfmHub); });
   on("lmfm-act-hubs", "click", function () { A.panelNav("hubs"); });
