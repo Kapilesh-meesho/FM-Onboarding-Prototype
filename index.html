@@ -1206,6 +1206,8 @@ img{max-width:100%}
 }
 .scrollbox p{margin:0 0 12px;font-size:13px;font-weight:500;color:var(--muted);line-height:20px}
 .scrollbox p:last-child{margin-bottom:0}
+.scrollbox.legal{height:260px}
+.scrollbox.legal .mute{font-weight:500;color:var(--muted)}
 .check-row{
   display:flex;gap:12px;align-items:flex-start;
   border:1px solid var(--line);border-radius:12px;padding:16px 16px;margin-bottom:12px;
@@ -1665,14 +1667,27 @@ img{max-width:100%}
 .rs-hd .k{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);margin-bottom:4px;line-height:16px}
 .rs-hd b{font-size:13px;color:var(--ink);line-height:20px}
 .rate-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;line-height:16px}
-/* LM as FM: the opt-in window over My Hubs */
-.lmfm-scrim{position:fixed;inset:0;z-index:250;background:rgba(3,14,32,.45);display:flex;
-  align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
-.lmfm-pop{background:#fff;border-radius:12px;width:100%;max-width:560px;padding:24px;
-  box-shadow:0 18px 48px rgba(3,14,32,.28)}
-.lmfm-pop h3{margin:0 0 8px;font-size:17px;font-weight:700;color:var(--ink);line-height:24px}
-.lmfm-pop p{margin:0 0 16px;font-size:13px;color:var(--muted);line-height:20px}
-.lmfm-pop .cap{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);line-height:16px;margin:0 0 4px}
+/* LM as FM: the opt-in banner on My Hubs, and the page it opens. The banner's
+   shape, colours and art are the Payments page banner's (Figma 12652:34988). */
+.lmfm-ban{display:flex;align-items:center;gap:16px;margin:0 0 24px;padding:12px 16px;border-radius:12px;
+  background:#fef6fd;border:1px solid #d67ac7;box-shadow:2px 0 4px rgba(120,26,104,.5)}
+.lmfm-ban .art{position:relative;flex:none;width:114px;height:93px}
+.lmfm-ban .art img{position:absolute;display:block;max-width:none}
+.lmfm-ban .art .blob{left:10px;top:39px;width:91.83px;height:56.21px}
+.lmfm-ban .art .money{left:8.5px;top:2.4px;width:73.52px;height:53.83px;transform:rotate(-9.66deg)}
+.lmfm-ban .art span{position:absolute;left:8px;top:60px;font-size:13px;font-weight:800;font-style:italic;
+  line-height:16px;color:#9f2f8c;white-space:nowrap}
+.lmfm-ban .art span + span{left:32px;top:75px}
+.lmfm-ban .bt{flex:1;min-width:0}
+.lmfm-ban .bt b{display:block;font-size:21px;font-weight:700;line-height:28px;color:#9f2f8c}
+.lmfm-ban ul{list-style:none;margin:8px 0 0;padding:0}
+.lmfm-ban li{display:flex;gap:4px;align-items:flex-start;font-size:15px;font-weight:600;line-height:20px;color:var(--ink-alt)}
+.lmfm-ban li + li{margin-top:8px}
+.lmfm-ban li img{flex:none;width:20px;height:20px}
+.lmfm-ban .btn{flex:none}
+@media (max-width:900px){.lmfm-ban{flex-wrap:wrap}.lmfm-ban .bt{flex-basis:240px}}
+.lmfm-page .cap{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);line-height:16px;margin:0 0 8px}
+.lmfm-page button.choice{width:100%;text-align:left;font-family:inherit}
 .lmfm-steps{margin:0 0 16px;padding-left:20px;font-size:12px;color:var(--ink);line-height:20px}
 .lmfm-steps li{margin-bottom:4px}
 .rate-tbl th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);padding:8px 12px;
@@ -3201,7 +3216,8 @@ function blankPanel() {
     bellOpen:false,            // the notification list under the bell
     rateHub:null, ratePage:0,  // a hub's rate card history, and the page of it shown
     rateUpdateId:null, rateAgreeChecked:false,  // a rate card update the captain is reviewing
-    lmfm:{ hubId:null, agree:false },          // the "Opt for LM as FM" window, and its tick
+    rateTermsChecked:false,                    // and its terms and conditions
+    lmfm:{ hubId:null, agree:false },          // the LM as FM opt-in page: its hub, and its tick
     lmfmHub:null, lmfmAgreeChecked:false,      // an approved FM rate card the captain is agreeing to
     lmfmTermsChecked:false                     // and the FM pickup terms and conditions
   };
@@ -5350,13 +5366,13 @@ function viewPanel() {
   else if (p.section === "addhub")  body = panelAddHub();
   else if (p.section === "ratehistory") body = panelRateHistory();
   else if (p.section === "rateagree") body = panelRateAgree();
+  else if (p.section === "lmfmopt") body = panelLmfmOpt();
   else if (p.section === "lmfmagree") body = panelLmfmAgree();
   else if (p.section === "lmfmact") body = panelLmfmAct();
   else                              body = panelPlaceholder(p.section);
   return '<div class="hub-shell">' + hubSidebar() +
          '<div class="hub-main"><div class="hub-wrap">' +
-           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div>' +
-         (p.lmfm && p.lmfm.hubId ? lmfmModal() : '') + '</div>';
+           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div></div>';
 }
 
 function panelTabs(tab) {
@@ -5481,8 +5497,8 @@ function bankEditBlock(bk) {
 /* ------------------------------------------------------- HB-01 · My Hubs */
 
 /* LM as FM ---------------------------------------------------------------------
-   A live LM hub can also run FM pickups: its riders collect from sellers nearby
-   between delivery runs. The captain asks from My Hubs; the Area Manager checks
+   A live LM hub can also run FM pickups: its pilots collect from sellers nearby
+   between delivery runs. The captain opts in from the banner on My Hubs; the Area Manager checks
    the hub and prices it, the Cluster Head approves (BizFin too, above the
    ceiling), the captain agrees to the FM rate card, and FM activation sets the
    hub up.
@@ -5553,20 +5569,64 @@ function lmfmWithText(r) {
   return r.stage === "am" ? "your Area Manager" : r.stage === "ch" ? "your Cluster Head" : "VALMO’s rates team";
 }
 
-/* The window "Opt for LM as FM" opens: the earning opportunity, the rates the
-   hub could get in its city, and what happens after they ask. */
-function lmfmModal() {
-  var h = hubById(S.panel.lmfm.hubId);
-  if (!h || !canOptLmfm(h)) return "";
+/* Art from the Payments page banner (Figma 12652:34988), as exported. */
+var LMFM_ART = {
+  blob:"data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjkxLjgzMzMiIGhlaWdodD0iNTYuMjA4MyIgdmlld0JveD0iMCAwIDkxLjgzMzMgNTYuMjA4MyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggaWQ9IlZlY3RvciIgZD0iTTAuMDA2ODg3NjYgMzMuNjA0OEMtMC40ODk2ODQgNDguMzU3NyAyNS45NTMyIDU2LjQ5ODQgNTAuNTA4MyA1Ni4yMDA0QzY4LjM5MTUgNTUuOTgzNCA4NS4yNzM0IDUxLjI5MDYgOTAuMDE4MyA0MS40MTY0Qzk2LjgxMDUgMjcuMjgxOCA4My42NTA5IC0xLjEyMTIzZS0wOCA2NS4zMjEgMEM0Ni45OTEyIDEuMTIxMjNlLTA4IDUwLjMxNDIgMTMuMTUzNyAzNS4zMjY5IDE5LjI4MzJDMTcuNzIzOCAyNi40ODI0IDAuNDQyMDUgMjAuNjc2MyAwLjAwNjg4NzY2IDMzLjYwNDhaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K",
+  money:"data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjczLjUxNjEiIGhlaWdodD0iNTMuODMyIiB2aWV3Qm94PSIwIDAgNzMuNTE2MSA1My44MzIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJHcm91cCAyMTQ3MjAzMDA3Ij4KPHBhdGggaWQ9IlZlY3RvciAxNDE3IiBkPSJNMzcuNjA4MiAzMS4wOTQxTDE4LjIzNTIgMjcuNzk3OEwxNy4xODc4IDI3LjYxOTVNMi4wNzY4NiAzMS41MzA3TDE3LjE2MzIgMzQuMDk3N0wzNi41MzYyIDM3LjM5NE05LjI5Mzc3IDM5LjI0MUwxMi45NDc0IDM5Ljg2MjZNMzUuNDY0MyA0My42OTM5TDIzLjkwODUgNDEuNzI3N0wxNi42MDExIDQwLjQ4NDNNMzQuNDU5NCA0OS42TDE2LjEwNiA0Ni40NzcyTDExLjkwOTYgNDUuNzYzMk0xMS40Mzc2IDI2LjY0MTJMMTMuMzU5IDI2Ljk2ODEiIHN0cm9rZS13aWR0aD0iMi4zMDE0MyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2U9IiNDNzhCNEQiLz4KPGcgaWQ9ImJhY2sgd2FsbGV0Ij4KPHBhdGggaWQ9IlZlY3RvciIgZD0iTTM1LjI0OTQgMjUuNDUwNUg2My44MDQ1QzY0LjE4MDUgMjUuNDUwNSA2NC41NDEgMjUuNjAwMSA2NC44MDY5IDI1Ljg2NjRDNjUuMDcyNyAyNi4xMzI3IDY1LjIyMjEgMjYuNDkzOCA2NS4yMjIxIDI2Ljg3MDRWNDguMzM4NUM2NS4yMjIxIDQ4LjQ4MTkgNjUuMTY1MiA0OC42MTk0IDY1LjA2NCA0OC43MjA4QzY0Ljk2MjggNDguODIyMiA2NC44MjU1IDQ4Ljg3OTEgNjQuNjgyNCA0OC44NzkxSDM0LjUzMzRWMjYuMTY3N0MzNC41MzQ0IDI1Ljk3NzggMzQuNjEwMSAyNS43OTU5IDM0Ljc0NDIgMjUuNjYxNkMzNC44NzgyIDI1LjUyNzMgMzUuMDU5OCAyNS40NTE1IDM1LjI0OTQgMjUuNDUwNVoiIGZpbGw9IiM3QTQ0MTQiLz4KPHBhdGggaWQ9IlZlY3Rvcl8yIiBkPSJNNjEuNzI5MSAyNC4wNzg3SDM2LjA5MkMzNS4xODAzIDI0LjA3OTIgMzQuMzA2MiAyNC40NDIyIDMzLjY2MTYgMjUuMDg3OEMzMy4wMTcgMjUuNzMzNSAzMi42NTQ2IDI2LjYwOTEgMzIuNjU0MSAyNy41MjIyVjMxLjU1NjdMMzQuNjQ1NiAzMS41ODU1TDM0LjY3MDggMjguNTU0N0MzNC42NzUxIDI3LjkyIDM0LjkyOTggMjcuMzEyOCAzNS4zNzk0IDI2Ljg2NTVDMzUuODI5IDI2LjQxODIgMzYuNDM2OSAyNi4xNjcyIDM3LjA3MDYgMjYuMTY3Mkg2Mi44MTM5QzY0LjY1NjEgMjYuMjEyMiA2NS4xMzY0IDI3Ljc4ODkgNjUuMjE1NiAyOC41NTQ3QzY1LjIxNTYgMjguNTU0NyA2NS4yMTU2IDI3Ljk5MjUgNjUuMjE1NiAyNy40MjMxQzY1LjIyMjcgMjUuNTIyMSA2My44ODA3IDI0LjA3ODcgNjEuNzI5MSAyNC4wNzg3WiIgZmlsbD0iI0M3OEI0RCIvPgo8L2c+CjxnIGlkPSJmIGNvaW4iPgo8cGF0aCBpZD0iVmVjdG9yXzMiIGQ9Ik0zMC4yMzMxIDEyLjQ1ODlDMzIuMDI3OSAxMy4zNDQ0IDM0Ljc4NzQgMTMuMzg2NyAzNi42NTE2IDExLjI4MDdDMzcuNjUyNCAxMC4xNDg0IDM3Ljk3MzEgOS4wMjE2NSAzNy44MjkgNy4zNjIzQzM3LjcwMzcgNS45MzI5IDM2LjU1NzkgMy42NDY5NCAzNC40Mjk4IDIuNDMwNTJDMzIuNTg3OSAxLjM3MzUzIDMwLjIzNTMgMS42OTMwOSAyOC41MDY0IDMuMTEyODVDMjcuMTgwNiA0LjIwNTY4IDI2LjM3NyA2LjM0NDUzIDI2Ljk5NjcgOC41MTk4OEMyNy4yMzI3IDkuMzI5OTggMjguNjA5NSAxMS41NTc3IDMwLjIzMzEgMTIuNDU4OVoiIGZpbGw9IiNGRkNDMDAiLz4KPHBhdGggaWQ9IlZlY3Rvcl80IiBkPSJNMjguOTc4NiAxMS40MTE5QzI3LjI0MzcgOS4zMzQ1NSAyNy41ODU1IDYuMTg1NzcgMjkuNzQxOSA0LjM3ODg5QzMxLjg5ODMgMi41NzIgMzUuMDUyOSAyLjc5MTIzIDM2Ljc4NzcgNC44Njg1NUMzOC41MjI2IDYuOTQ1ODcgMzguMTgwOSAxMC4wOTQ2IDM2LjAyNDUgMTEuOTAxNUMzMy44NjgxIDEzLjcwODQgMzAuNzEzNSAxMy40ODkyIDI4Ljk3ODYgMTEuNDExOVoiIGZpbGw9IiNGRkUwNzkiLz4KPHBhdGggaWQ9IlZlY3Rvcl81IiBkPSJNMzEuODUyMSAxMC40MTk0QzMyLjY2NzcgMTAuNDIyMiAzMy40NTg5IDEwLjE0MDIgMzQuMDg5NiA5LjYyMTg1QzM0LjcyMDMgOS4xMDM1IDM1LjE1MDkgOC4zODEyNSAzNS4zMDc0IDcuNTc5NDNDMzUuMzQ4MSA3LjM3MDk3IDM1LjM2OTEgNy4xNTkxNCAzNS4zNzAzIDYuOTQ2NzVDMzUuMzczNiA2Ljg3MjY2IDM1LjQwMzYgNi44MDIyOSAzNS40NTQ4IDYuNzQ4NjRDMzUuNTA1OSA2LjY5NDk5IDM1LjU3NDcgNi42NjE3MSAzNS42NDg1IDYuNjU0OTVDMzUuNzIyMiA2LjY0ODIgMzUuNzk1OSA2LjY2ODQzIDM1Ljg1NTkgNi43MTE4OUMzNS45MTU4IDYuNzU1MzYgMzUuOTU4IDYuODE5MTIgMzUuOTc0NiA2Ljg5MTM3QzM2LjA1MTEgNy4yODY4NiAzNi4wNjIyIDcuNjkyMjggMzYuMDA3NCA4LjA5MTQzQzM1LjkyMjQgOC43Mjg4MSAzNS42NzQ5IDkuMzMzNTggMzUuMjg4NiA5Ljg0NzM3QzM0LjkwMjMgMTAuMzYxMiAzNC4zOTA0IDEwLjc2NjYgMzMuODAyMiAxMS4wMjQ2QzMzLjIxNCAxMS4yODI2IDMyLjU2OTQgMTEuMzg0NCAzMS45MzA2IDExLjMyMDJDMzEuMjkxOSAxMS4yNTYgMzAuNjgwNSAxMS4wMjggMzAuMTU1NiAxMC42NTgxQzMwLjA5NTIgMTAuNjEzNCAzMC4wNTMzIDEwLjU0OCAzMC4wMzc5IDEwLjQ3NDNDMzAuMDIyNSAxMC40MDA3IDMwLjAzNDcgMTAuMzI0IDMwLjA3MjEgMTAuMjU4N0MzMC4xMDk2IDEwLjE5MzQgMzAuMTY5NyAxMC4xNDQyIDMwLjI0MDkgMTAuMTIwNEMzMC4zMTIyIDEwLjA5NjYgMzAuMzg5NyAxMC4wOTk5IDMwLjQ1ODcgMTAuMTI5NkMzMC44OTkgMTAuMzE4OSAzMS4zNzI5IDEwLjQxNzUgMzEuODUyMSAxMC40MTk0VjEwLjQxOTRaIiBmaWxsPSIjRkZDQzAwIi8+CjwvZz4KPGcgaWQ9ImYgY29pbl8yIj4KPHBhdGggaWQ9IlZlY3Rvcl82IiBkPSJNMTguNDkzNiAyMi45MzUzQzE2LjUwNyAyMy4xNzczIDEzLjg4ODcgMjIuMzA0NyAxMi44MjYgMTkuNzAwNkMxMi4yNTU5IDE4LjMwMSAxMi4zMjU5IDE3LjEzMTYgMTMuMDEwNyAxNS42MTMzQzEzLjYwMTcgMTQuMzA1OCAxNS40MzkxIDEyLjUyNzQgMTcuODQ5NyAxMi4wODMzQzE5LjkzNzUgMTEuNjk0OSAyMi4wNTIgMTIuNzc0NiAyMy4yMTQxIDE0LjY4NjJDMjQuMTAzOSAxNi4xNTYgMjQuMTU0OSAxOC40NDAzIDIyLjg1MDYgMjAuMjg4M0MyMi4zNiAyMC45NzQ4IDIwLjMyMzkgMjIuNjIxOCAxOC40OTM2IDIyLjkzNTNaIiBmaWxsPSIjRkZDQzAwIi8+CjxwYXRoIGlkPSJWZWN0b3JfNyIgZD0iTTIwLjAyMyAyMi4zNjE5QzIyLjM0NzMgMjAuOTc1MyAyMy4wNjYyIDE3Ljg5MDcgMjEuNjI4NyAxNS40NzIzQzIwLjE5MTIgMTMuMDUzOSAxNy4xNDE3IDEyLjIxNzUgMTQuODE3NCAxMy42MDQxQzEyLjQ5MzEgMTQuOTkwOCAxMS43NzQyIDE4LjA3NTQgMTMuMjExNyAyMC40OTM4QzE0LjY0OTIgMjIuOTEyMiAxNy42OTg3IDIzLjc0ODYgMjAuMDIzIDIyLjM2MTlaIiBmaWxsPSIjRkZFMDc5Ii8+CjxwYXRoIGlkPSJWZWN0b3JfOCIgZD0iTTE3LjY0MDcgMjAuNDczOUMxNi44NyAyMC4yMDY5IDE2LjIxNjYgMTkuNjc5IDE1Ljc5MjggMTguOTgxM0MxNS4zNjkxIDE4LjI4MzUgMTUuMjAxNSAxNy40NTk1IDE1LjMxOTEgMTYuNjUxQzE1LjM0OTYgMTYuNDQwOCAxNS4zOTk4IDE2LjIzNCAxNS40NjkgMTYuMDMzMkMxNS40OTAzIDE1Ljk2MjEgMTUuNDg1MyAxNS44ODU4IDE1LjQ1NDcgMTUuODE4MkMxNS40MjQyIDE1Ljc1MDcgMTUuMzcwMyAxNS42OTY1IDE1LjMwMjkgMTUuNjY1OEMxNS4yMzU2IDE1LjYzNSAxNS4xNTkzIDE1LjYyOTcgMTUuMDg4NCAxNS42NTA5QzE1LjAxNzQgMTUuNjcyMSAxNC45NTY1IDE1LjcxODMgMTQuOTE2OSAxNS43ODFDMTQuNzE0IDE2LjEyOSAxNC41Njk0IDE2LjUwNzkgMTQuNDg5MSAxNi45MDI3QzE0LjM1ODUgMTcuNTMyMyAxNC4zOTIxIDE4LjE4NDkgMTQuNTg2NyAxOC43OTc2QzE0Ljc4MTQgMTkuNDEwMiAxNS4xMzA0IDE5Ljk2MjEgMTUuNjAwMiAyMC40MDAxQzE2LjA2OTkgMjAuODM4MSAxNi42NDQ2IDIxLjE0NzQgMTcuMjY4NiAyMS4yOTgxQzE3Ljg5MjcgMjEuNDQ4NyAxOC41NDUgMjEuNDM1NyAxOS4xNjI4IDIxLjI2MDNDMTkuMjM0NiAyMS4yMzgxIDE5LjI5NTcgMjEuMTkwMiAxOS4zMzQ2IDIxLjEyNThDMTkuMzczNSAyMS4wNjE0IDE5LjM4NzMgMjAuOTg0OSAxOS4zNzM2IDIwLjkxMUMxOS4zNTk5IDIwLjgzNyAxOS4zMTk0IDIwLjc3MDcgMTkuMjYgMjAuNzI0NkMxOS4yMDA2IDIwLjY3ODYgMTkuMTI2NCAyMC42NTYgMTkuMDUxNSAyMC42NjEyQzE4LjU3MzQgMjAuNjk0MyAxOC4wOTM2IDIwLjYzMDYgMTcuNjQwNyAyMC40NzM5VjIwLjQ3MzlaIiBmaWxsPSIjRkZDQzAwIi8+CjwvZz4KPGcgaWQ9ImJhY2sgbm90ZSI+CjxwYXRoIGlkPSJWZWN0b3JfOSIgZD0iTTQ1LjE2MjYgNi4yOTkyM0wyOS43MDAzIDEzLjMzNzhDMjkuNTIzMSAxMy40MTg1IDI5LjQ0NDYgMTMuNjI3OCAyOS41MjUyIDEzLjgwNTRMNDIuMTgwNyA0MS42OTgyQzQyLjI2MTIgNDEuODc1OCA0Mi40NzAzIDQxLjk1NDMgNDIuNjQ3NiA0MS44NzM2TDU4LjEwOTggMzQuODM1MUM1OC4yODcxIDM0Ljc1NDQgNTguMzY1NSAzNC41NDUgNTguMjg0OSAzNC4zNjc0TDQ1LjYyOTUgNi40NzQ2NEM0NS41NDg5IDYuMjk3MDYgNDUuMzM5OSA2LjIxODUzIDQ1LjE2MjYgNi4yOTkyM1oiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8xMCIgZD0iTTQ0LjQ2MzkgOC42ODc3N0wzMi4wMjMzIDE0LjM1MDhMNDMuMjk2NiAzOS4xOTcyTDU1LjczNzEgMzMuNTM0Mkw0NC40NjM5IDguNjg3NzdaIiBmaWxsPSIjQThEQjlFIi8+CjxwYXRoIGlkPSJWZWN0b3JfMTEiIGQ9Ik0zMi4yOTE5IDE2LjYxNDRDMzMuNDYzMyAxNi42MTQ0IDM0LjQxMjkgMTUuNjYzMiAzNC40MTI5IDE0LjQ4OTlDMzQuNDEyOSAxMy4zMTY2IDMzLjQ2MzMgMTIuMzY1NSAzMi4yOTE5IDEyLjM2NTVDMzEuMTIwNSAxMi4zNjU1IDMwLjE3MDkgMTMuMzE2NiAzMC4xNzA5IDE0LjQ4OTlDMzAuMTcwOSAxNS42NjMyIDMxLjEyMDUgMTYuNjE0NCAzMi4yOTE5IDE2LjYxNDRaIiBmaWxsPSIjNjVCNzU1Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMTIiIGQ9Ik00NC40MzI2IDExLjA4NzJDNDUuNjA0IDExLjA4NzIgNDYuNTUzNiAxMC4xMzYgNDYuNTUzNiA4Ljk2MjczQzQ2LjU1MzYgNy43ODk0MiA0NS42MDQgNi44MzgyNiA0NC40MzI2IDYuODM4MjZDNDMuMjYxMiA2LjgzODI2IDQyLjMxMTYgNy43ODk0MiA0Mi4zMTE2IDguOTYyNzNDNDIuMzExNiAxMC4xMzYgNDMuMjYxMiAxMS4wODcyIDQ0LjQzMjYgMTEuMDg3MloiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8xMyIgZD0iTTQzLjQ1ODkgNDEuMjI2OUM0NC42MzAyIDQxLjIyNjkgNDUuNTc5OCA0MC4yNzU3IDQ1LjU3OTggMzkuMTAyNEM0NS41Nzk4IDM3LjkyOTEgNDQuNjMwMiAzNi45Nzc5IDQzLjQ1ODkgMzYuOTc3OUM0Mi4yODc1IDM2Ljk3NzkgNDEuMzM3OSAzNy45MjkxIDQxLjMzNzkgMzkuMTAyNEM0MS4zMzc5IDQwLjI3NTcgNDIuMjg3NSA0MS4yMjY5IDQzLjQ1ODkgNDEuMjI2OVoiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8xNCIgZD0iTTU1LjYwMTQgMzUuNjk3QzU2Ljc3MjggMzUuNjk3IDU3LjcyMjQgMzQuNzQ1OSA1Ny43MjI0IDMzLjU3MjZDNTcuNzIyNCAzMi4zOTkzIDU2Ljc3MjggMzEuNDQ4MSA1NS42MDE0IDMxLjQ0ODFDNTQuNDMgMzEuNDQ4MSA1My40ODA0IDMyLjM5OTMgNTMuNDgwNCAzMy41NzI2QzUzLjQ4MDQgMzQuNzQ1OSA1NC40MyAzNS42OTcgNTUuNjAxNCAzNS42OTdaIiBmaWxsPSIjNjVCNzU1Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMTUiIGQ9Ik00My43MTM3IDI3LjExMTZDNDUuNjY5OSAyNy4xMTE2IDQ3LjI1NTggMjUuNTIzMSA0Ny4yNTU4IDIzLjU2MzZDNDcuMjU1OCAyMS42MDQxIDQ1LjY2OTkgMjAuMDE1NiA0My43MTM3IDIwLjAxNTZDNDEuNzU3NCAyMC4wMTU2IDQwLjE3MTUgMjEuNjA0MSA0MC4xNzE1IDIzLjU2MzZDNDAuMTcxNSAyNS41MjMxIDQxLjc1NzQgMjcuMTExNiA0My43MTM3IDI3LjExMTZaIiBmaWxsPSIjNjVCNzU1Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMTYiIGQ9Ik00Ny40NzYgMzMuMzA0NEM0OC4yNzM4IDMzLjMwNDQgNDguOTIwNSAzMi42NTY1IDQ4LjkyMDUgMzEuODU3NEM0OC45MjA1IDMxLjA1ODMgNDguMjczOCAzMC40MTA1IDQ3LjQ3NiAzMC40MTA1QzQ2LjY3ODEgMzAuNDEwNSA0Ni4wMzE0IDMxLjA1ODMgNDYuMDMxNCAzMS44NTc0QzQ2LjAzMTQgMzIuNjU2NSA0Ni42NzgxIDMzLjMwNDQgNDcuNDc2IDMzLjMwNDRaIiBmaWxsPSIjNjVCNzU1Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMTciIGQ9Ik00MC4zMjQyIDE3LjU0NTVDNDEuMTIyIDE3LjU0NTUgNDEuNzY4NyAxNi44OTc3IDQxLjc2ODcgMTYuMDk4NkM0MS43Njg3IDE1LjI5OTQgNDEuMTIyIDE0LjY1MTYgNDAuMzI0MiAxNC42NTE2QzM5LjUyNjMgMTQuNjUxNiAzOC44Nzk2IDE1LjI5OTQgMzguODc5NiAxNi4wOTg2QzM4Ljg3OTYgMTYuODk3NyAzOS41MjYzIDE3LjU0NTUgNDAuMzI0MiAxNy41NDU1WiIgZmlsbD0iIzY1Qjc1NSIvPgo8L2c+CjxnIGlkPSJmcm9udCBub3RlIj4KPHBhdGggaWQ9IlZlY3Rvcl8xOCIgZD0iTTYwLjk1ODEgMTIuMjg3NEw0NC4wMjI1IDEzLjU3MThDNDMuODI4MyAxMy41ODY2IDQzLjY4MjggMTMuNzU2MiA0My42OTc1IDEzLjk1MDdMNDYuMDA2OSA0NC41MDEzQzQ2LjAyMTYgNDQuNjk1OCA0Ni4xOTEgNDQuODQxNSA0Ni4zODUxIDQ0LjgyNjhMNjMuMzIwOCA0My41NDI0QzYzLjUxNDkgNDMuNTI3NiA2My42NjA0IDQzLjM1OCA2My42NDU3IDQzLjE2MzVMNjEuMzM2MyAxMi42MTI5QzYxLjMyMTYgMTIuNDE4NCA2MS4xNTIzIDEyLjI3MjcgNjAuOTU4MSAxMi4yODc0WiIgZmlsbD0iIzY1Qjc1NSIvPgo8cGF0aCBpZD0iVmVjdG9yXzE5IiBkPSJNNTkuNDgxNSAxNC4yOTE5TDQ1Ljg1NTUgMTUuMzI1M0w0Ny45MTI3IDQyLjUzOTRMNjEuNTM4NyA0MS41MDZMNTkuNDgxNSAxNC4yOTE5WiIgZmlsbD0iI0E4REI5RSIvPgo8cGF0aCBpZD0iVmVjdG9yXzIwIiBkPSJNNDYuMDU2NiAxNy42NzE2QzQ3LjIyOCAxNy42NzE2IDQ4LjE3NzYgMTYuNzIwNCA0OC4xNzc2IDE1LjU0NzFDNDguMTc3NiAxNC4zNzM4IDQ3LjIyOCAxMy40MjI2IDQ2LjA1NjYgMTMuNDIyNkM0NC44ODUyIDEzLjQyMjYgNDMuOTM1NiAxNC4zNzM4IDQzLjkzNTYgMTUuNTQ3MUM0My45MzU2IDE2LjcyMDQgNDQuODg1MiAxNy42NzE2IDQ2LjA1NjYgMTcuNjcxNloiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8yMSIgZD0iTTU5LjM1NDcgMTYuNjY1M0M2MC41MjYxIDE2LjY2NTMgNjEuNDc1NyAxNS43MTQxIDYxLjQ3NTcgMTQuNTQwOEM2MS40NzU3IDEzLjM2NzUgNjAuNTI2MSAxMi40MTYzIDU5LjM1NDcgMTIuNDE2M0M1OC4xODMzIDEyLjQxNjMgNTcuMjMzNyAxMy4zNjc1IDU3LjIzMzcgMTQuNTQwOEM1Ny4yMzM3IDE1LjcxNDEgNTguMTgzMyAxNi42NjUzIDU5LjM1NDcgMTYuNjY1M1oiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8yMiIgZD0iTTQ4LjA5NDYgNDQuNjMwN0M0OS4yNjYgNDQuNjMwNyA1MC4yMTU2IDQzLjY3OTYgNTAuMjE1NiA0Mi41MDYzQzUwLjIxNTYgNDEuMzMzIDQ5LjI2NiA0MC4zODE4IDQ4LjA5NDYgNDAuMzgxOEM0Ni45MjMyIDQwLjM4MTggNDUuOTczNiA0MS4zMzMgNDUuOTczNiA0Mi41MDYzQzQ1Ljk3MzYgNDMuNjc5NiA0Ni45MjMyIDQ0LjYzMDcgNDguMDk0NiA0NC42MzA3WiIgZmlsbD0iIzY1Qjc1NSIvPgo8cGF0aCBpZD0iVmVjdG9yXzIzIiBkPSJNNjEuMzkzNCA0My42MjA2QzYyLjU2NDggNDMuNjIwNiA2My41MTQzIDQyLjY2OTQgNjMuNTE0MyA0MS40OTYxQzYzLjUxNDMgNDAuMzIyOCA2Mi41NjQ4IDM5LjM3MTcgNjEuMzkzNCAzOS4zNzE3QzYwLjIyMiAzOS4zNzE3IDU5LjI3MjQgNDAuMzIyOCA1OS4yNzI0IDQxLjQ5NjFDNTkuMjcyNCA0Mi42Njk0IDYwLjIyMiA0My42MjA2IDYxLjM5MzQgNDMuNjIwNloiIGZpbGw9IiM2NUI3NTUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8yNCIgZD0iTTUzLjY2NiAzMS42MjFDNTUuNjYxIDMxLjYyMSA1Ny4yNzgzIDMwLjAwMSA1Ny4yNzgzIDI4LjAwMjdDNTcuMjc4MyAyNi4wMDQ0IDU1LjY2MSAyNC4zODQ1IDUzLjY2NiAyNC4zODQ1QzUxLjY3MDkgMjQuMzg0NSA1MC4wNTM3IDI2LjAwNDQgNTAuMDUzNyAyOC4wMDI3QzUwLjA1MzcgMzAuMDAxIDUxLjY3MDkgMzEuNjIxIDUzLjY2NiAzMS42MjFaIiBmaWxsPSIjNjVCNzU1Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMjUiIGQ9Ik01NC4zNTM4IDM4LjUzMUM1NS4xNTE2IDM4LjUzMSA1NS43OTg0IDM3Ljg4MzIgNTUuNzk4NCAzNy4wODQxQzU1Ljc5ODQgMzYuMjg1IDU1LjE1MTYgMzUuNjM3MSA1NC4zNTM4IDM1LjYzNzFDNTMuNTU2IDM1LjYzNzEgNTIuOTA5MiAzNi4yODUgNTIuOTA5MiAzNy4wODQxQzUyLjkwOTIgMzcuODgzMiA1My41NTYgMzguNTMxIDU0LjM1MzggMzguNTMxWiIgZmlsbD0iIzY1Qjc1NSIvPgo8cGF0aCBpZD0iVmVjdG9yXzI2IiBkPSJNNTMuMDQ4OSAyMS4yNzA3QzUzLjg0NjcgMjEuMjcwNyA1NC40OTM1IDIwLjYyMjkgNTQuNDkzNSAxOS44MjM4QzU0LjQ5MzUgMTkuMDI0NiA1My44NDY3IDE4LjM3NjggNTMuMDQ4OSAxOC4zNzY4QzUyLjI1MTEgMTguMzc2OCA1MS42MDQzIDE5LjAyNDYgNTEuNjA0MyAxOS44MjM4QzUxLjYwNDMgMjAuNjIyOSA1Mi4yNTExIDIxLjI3MDcgNTMuMDQ4OSAyMS4yNzA3WiIgZmlsbD0iIzY1Qjc1NSIvPgo8L2c+CjxnIGlkPSJmIGNvaW5fMyI+CjxwYXRoIGlkPSJWZWN0b3JfMjciIGQ9Ik01MC42MDM5IDM0LjQ4ODVDNDguNjg4MyAzNS4yMzM3IDQ1Ljg1NjIgMzUuMDIwOCA0NC4xNDI1IDMyLjY5NzZDNDMuMjIwNiAzMS40NDk1IDQyLjk5NDcgMzAuMjY1MiA0My4yOTUgMjguNTgwN0M0My41NjA3IDI3LjEyNzcgNDQuOTM0MiAyNC44OTUgNDcuMjIxOCAyMy44NDExQzQ5LjIwMzggMjIuOTI4MyA1MS41ODQzIDIzLjQ2ODYgNTMuMjIzNSAyNS4wODEyQzU0LjQ4MjkgMjYuMzE2IDU1LjEwOTkgMjguNTgwNyA1NC4yODYzIDMwLjc0OTZDNTMuOTYyMSAzMS41NjM5IDUyLjM0NjggMzMuNzE0MSA1MC42MDM5IDM0LjQ4ODVaIiBmaWxsPSIjRkZDQzAwIi8+CjxwYXRoIGlkPSJWZWN0b3JfMjgiIGQ9Ik01MS45ODExIDMzLjUyNTVDNTMuOTQ2MyAzMS41NTcxIDUzLjg4NCAyOC4zMDM1IDUxLjg0MjEgMjYuMjU4MkM0OS44MDAyIDI0LjIxMyA0Ni41NTE4IDI0LjE1MDYgNDQuNTg2NyAyNi4xMTlDNDIuNjIxNiAyOC4wODczIDQyLjY4MzggMzEuMzQxIDQ0LjcyNTcgMzMuMzg2MkM0Ni43Njc2IDM1LjQzMTUgNTAuMDE2IDM1LjQ5MzggNTEuOTgxMSAzMy41MjU1WiIgZmlsbD0iI0ZGRTA3OSIvPgo8cGF0aCBpZD0iVmVjdG9yXzI5IiBkPSJNNDkuMTMwMSAzMi4yNTE5QzQ4LjI5MzYgMzIuMTgwMSA0Ny41MDgzIDMxLjgxOCA0Ni45MDk4IDMxLjIyODJDNDYuMzExMiAzMC42Mzg0IDQ1LjkzNyAyOS44NTc5IDQ1Ljg1MTYgMjkuMDIxM0M0NS44MzMgMjguODA1MiA0NS44MzMgMjguNTg4IDQ1Ljg1MTYgMjguMzcxOUM0NS44NTc3IDI4LjI5NDQgNDUuODM0OCAyOC4yMTc0IDQ1Ljc4NzQgMjguMTU1N0M0NS43NCAyOC4wOTQxIDQ1LjY3MTUgMjguMDUyMyA0NS41OTUxIDI4LjAzODRDNDUuNTE4NyAyOC4wMjQ1IDQ1LjQzOTkgMjguMDM5NCA0NS4zNzM5IDI4LjA4MDRDNDUuMzA3OSAyOC4xMjE0IDQ1LjI1OTQgMjguMTg1NCA0NS4yMzc4IDI4LjI2MDJDNDUuMTIzOCAyOC42NTc3IDQ1LjA3NTMgMjkuMDcxMiA0NS4wOTQ0IDI5LjQ4NDNDNDUuMTIzIDMwLjE0NDQgNDUuMzIxMiAzMC43ODYgNDUuNjY5NiAzMS4zNDdDNDYuMDE4IDMxLjkwODEgNDYuNTA1IDMyLjM2OTcgNDcuMDgzNSAzMi42ODcyQzQ3LjY2MiAzMy4wMDQ4IDQ4LjMxMjQgMzMuMTY3NSA0OC45NzIgMzMuMTU5OEM0OS42MzE3IDMzLjE1MjEgNTAuMjc4MSAzMi45NzQxIDUwLjg0OTEgMzIuNjQzMUM1MC45MjQ1IDMyLjYwNzggNTAuOTgyOCAzMi41NDQgNTEuMDExMiAzMi40NjU2QzUxLjAzOTYgMzIuMzg3MyA1MS4wMzU3IDMyLjMwMDggNTEuMDAwNSAzMi4yMjUzQzUwLjk2NTMgMzIuMTQ5OCA1MC45MDE1IDMyLjA5MTQgNTAuODIzMyAzMi4wNjNDNTAuNzQ1MSAzMi4wMzQ1IDUwLjY1ODggMzIuMDM4NCA1MC41ODM0IDMyLjA3MzZDNTAuMTE1OSAzMi4yMzA2IDQ5LjYyMTYgMzIuMjkxMiA0OS4xMzAxIDMyLjI1MTlWMzIuMjUxOVoiIGZpbGw9IiNGRkNDMDAiLz4KPC9nPgo8ZyBpZD0iZiBjb2luXzQiPgo8cGF0aCBpZD0iVmVjdG9yXzMwIiBkPSJNNjYuNDc1OSAyNi41MDA5QzY0LjQ4OTMgMjYuNzQzIDYxLjg3MSAyNS44NzAzIDYwLjgwODMgMjMuMjY2MkM2MC4yMzgyIDIxLjg2NjcgNjAuMzA4MiAyMC42OTczIDYwLjk5MyAxOS4xNzg5QzYxLjU4NDEgMTcuODcxNCA2My40MjE0IDE2LjA5MzEgNjUuODMyIDE1LjY0ODlDNjcuOTE5OSAxNS4yNjA2IDcwLjAzNDMgMTYuMzQwMiA3MS4xOTY0IDE4LjI1MTlDNzIuMDg2MiAxOS43MjE3IDcyLjEzNzIgMjIuMDA1OSA3MC44MzI5IDIzLjg1MzlDNzAuMzQyMyAyNC41NDA0IDY4LjMwNjIgMjYuMTg3NCA2Ni40NzU5IDI2LjUwMDlaIiBmaWxsPSIjRkZDQzAwIi8+CjxwYXRoIGlkPSJWZWN0b3JfMzEiIGQ9Ik02OC4wMDU4IDI1LjkyODdDNzAuMzMwMSAyNC41NDIgNzEuMDQ5IDIxLjQ1NzQgNjkuNjExNSAxOS4wMzlDNjguMTc0IDE2LjYyMDYgNjUuMTI0NSAxNS43ODQyIDYyLjgwMDIgMTcuMTcwOUM2MC40NzU5IDE4LjU1NzUgNTkuNzU3IDIxLjY0MjEgNjEuMTk0NSAyNC4wNjA1QzYyLjYzMiAyNi40Nzg5IDY1LjY4MTYgMjcuMzE1MyA2OC4wMDU4IDI1LjkyODdaIiBmaWxsPSIjRkZFMDc5Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMzIiIGQ9Ik02NS42MjE5IDI0LjA0MDZDNjQuODUxMyAyMy43NzM1IDY0LjE5NzggMjMuMjQ1NyA2My43NzQgMjIuNTQ3OUM2My4zNTAzIDIxLjg1MDIgNjMuMTgyOCAyMS4wMjYxIDYzLjMwMDMgMjAuMjE3N0M2My4zMzA4IDIwLjAwNzUgNjMuMzgxIDE5LjgwMDYgNjMuNDUwMiAxOS41OTk4QzYzLjQ3MTUgMTkuNTI4OCA2My40NjY1IDE5LjQ1MjQgNjMuNDM2IDE5LjM4NDlDNjMuNDA1NCAxOS4zMTc0IDYzLjM1MTUgMTkuMjYzMiA2My4yODQxIDE5LjIzMjRDNjMuMjE2OCAxOS4yMDE3IDYzLjE0MDYgMTkuMTk2NCA2My4wNjk2IDE5LjIxNzZDNjIuOTk4NiAxOS4yMzg4IDYyLjkzNzcgMTkuMjg1IDYyLjg5ODEgMTkuMzQ3N0M2Mi42OTUyIDE5LjY5NTYgNjIuNTUwNyAyMC4wNzQ2IDYyLjQ3MDQgMjAuNDY5NEM2Mi4zMzk3IDIxLjA5OSA2Mi4zNzM0IDIxLjc1MTYgNjIuNTY4IDIyLjM2NDJDNjIuNzYyNiAyMi45NzY4IDYzLjExMTYgMjMuNTI4OCA2My41ODE0IDIzLjk2NjhDNjQuMDUxMiAyNC40MDQ4IDY0LjYyNTggMjQuNzE0MSA2NS4yNDk4IDI0Ljg2NDdDNjUuODczOSAyNS4wMTU0IDY2LjUyNjMgMjUuMDAyNCA2Ny4xNDQgMjQuODI2OUM2Ny4yMTU4IDI0LjgwNDcgNjcuMjc2OSAyNC43NTY5IDY3LjMxNTggMjQuNjkyNEM2Ny4zNTQ3IDI0LjYyOCA2Ny4zNjg2IDI0LjU1MTYgNjcuMzU0OCAyNC40Nzc2QzY3LjM0MTEgMjQuNDAzNiA2Ny4zMDA3IDI0LjMzNzMgNjcuMjQxMyAyNC4yOTEzQzY3LjE4MTkgMjQuMjQ1MiA2Ny4xMDc2IDI0LjIyMjcgNjcuMDMyNyAyNC4yMjc5QzY2LjU1NDYgMjQuMjYxIDY2LjA3NDggMjQuMTk3MyA2NS42MjE5IDI0LjA0MDZWMjQuMDQwNloiIGZpbGw9IiNGRkNDMDAiLz4KPC9nPgo8ZyBpZD0id2FsbGV0IGZyb250Ij4KPHBhdGggaWQ9IlZlY3Rvcl8zMyIgZD0iTTY1LjE2NjggNTMuODMySDM0Ljg5NzNDMzQuNjAwOCA1My44MzAxIDM0LjMwNzYgNTMuNzY5OCAzNC4wMzQ0IDUzLjY1NDRDMzMuNzYxMiA1My41MzkgMzMuNTEzMyA1My4zNzA4IDMzLjMwNSA1My4xNTk1QzMzLjA5NjcgNTIuOTQ4MiAzMi45MzIgNTIuNjk3OCAzMi44MjAzIDUyLjQyMjdDMzIuNzA4NiA1Mi4xNDc2IDMyLjY1MjEgNTEuODUzMiAzMi42NTM5IDUxLjU1NjJWMzAuNzA5OEMzMi42NTM5IDMwLjcwOTggMzcuMDc1OCAzMC43NDIyIDM5LjM1NTEgMzAuNzA5OEg2NS4xNjY4QzY1LjQ2MzYgMzAuNzExMiA2NS43NTczIDMwLjc3MTMgNjYuMDMwOSAzMC44ODY2QzY2LjMwNDYgMzEuMDAxOSA2Ni41NTI4IDMxLjE3MDIgNjYuNzYxNCAzMS4zODE4QzY2Ljk2OTkgMzEuNTkzNCA2Ny4xMzQ4IDMxLjg0NDEgNjcuMjQ2NCAzMi4xMTk2QzY3LjM1OCAzMi4zOTUyIDY3LjQxNDMgMzIuNjkwMSA2Ny40MTE5IDMyLjk4NzRWNTEuNTU2MkM2Ny40MTM4IDUxLjg1MzMgNjcuMzU3MiA1Mi4xNDc5IDY3LjI0NTQgNTIuNDIzMUM2Ny4xMzM2IDUyLjY5ODMgNjYuOTY4NyA1Mi45NDg4IDY2Ljc2MDIgNTMuMTYwMUM2Ni41NTE3IDUzLjM3MTUgNjYuMzAzNiA1My41Mzk2IDY2LjAzMDIgNTMuNjU0OUM2NS43NTY4IDUzLjc3MDIgNjUuNDYzNCA1My44MzA0IDY1LjE2NjggNTMuODMyVjUzLjgzMloiIGZpbGw9IiNDNzhCNEQiLz4KPHBhdGggaWQ9IlZlY3Rvcl8zNCIgZD0iTTU5Ljg1NjIgMzkuMDkwOEM1OS4zODA5IDM5LjA5MDggNTguOTEwMiAzOS4xODQ3IDU4LjQ3MTMgMzkuMzY3MkM1OC4wMzIzIDM5LjU0OTcgNTcuNjMzNiAzOS44MTcyIDU3LjI5OCA0MC4xNTQ0QzU2Ljk2MjQgNDAuNDkxNSA1Ni42OTY2IDQwLjg5MTYgNTYuNTE1NyA0MS4zMzE5QzU2LjMzNDggNDEuNzcyMSA1Ni4yNDI0IDQyLjI0MzggNTYuMjQzOCA0Mi43MTk4VjQyLjcxOThDNTYuMjQ4MSA0My42NzY4IDU2LjYzMDUgNDQuNTkzMiA1Ny4zMDc0IDQ1LjI2ODVDNTcuOTg0NCA0NS45NDM4IDU4LjkwMDcgNDYuMzIzMiA1OS44NTYyIDQ2LjMyMzdINjcuNjAwN0M2Ny44NDMgNDYuMzIzMiA2OC4wNzUxIDQ2LjIyNjYgNjguMjQ2NCA0Ni4wNTUxQzY4LjQxNzcgNDUuODgzNSA2OC41MTQxIDQ1LjY1MDkgNjguNTE0NiA0NS40MDgzVjQwLjAwMjZDNjguNTE0MSAzOS43NTk5IDY4LjQxNzcgMzkuNTI3NCA2OC4yNDY0IDM5LjM1NThDNjguMDc1MSAzOS4xODQyIDY3Ljg0MyAzOS4wODc2IDY3LjYwMDcgMzkuMDg3Mkw1OS44NTYyIDM5LjA5MDhaIiBmaWxsPSIjN0E0NDE0Ii8+CjxwYXRoIGlkPSJWZWN0b3JfMzUiIGQ9Ik02MC4wOTcgNDQuNTU0NUM1OS44NDk0IDQ0LjU3MDQgNTkuNjAxMiA0NC41MzcgNTkuMzY2NiA0NC40NTYzQzU5LjEzMiA0NC4zNzU2IDU4LjkxNTYgNDQuMjQ5MiA1OC43MyA0NC4wODQ0QzU4LjU0NDQgNDMuOTE5NiA1OC4zOTMyIDQzLjcxOTYgNTguMjg1IDQzLjQ5NkM1OC4xNzY5IDQzLjI3MjMgNTguMTE0MSA0My4wMjk1IDU4LjEwMDEgNDIuNzgxNEM1OC4wNTI5IDQyLjI3OTggNTguMjA1NCA0MS43Nzk5IDU4LjUyNDUgNDEuMzkwNEM1OC44NDM2IDQxLjAwMDkgNTkuMzAzNCA0MC43NTM1IDU5LjgwMzcgNDAuNzAyQzYwLjA1MTQgNDAuNjg2NCA2MC4yOTk3IDQwLjcyIDYwLjUzNDMgNDAuODAwOUM2MC43Njg5IDQwLjg4MTggNjAuOTg1MiA0MS4wMDg0IDYxLjE3MDggNDEuMTczM0M2MS4zNTY0IDQxLjMzODMgNjEuNTA3NiA0MS41Mzg0IDYxLjYxNTcgNDEuNzYyMUM2MS43MjM4IDQxLjk4NTggNjEuNzg2NiA0Mi4yMjg4IDYxLjgwMDYgNDIuNDc2OUM2MS44NDc4IDQyLjk3ODMgNjEuNjk1MiA0My40NzgxIDYxLjM3NjEgNDMuODY3M0M2MS4wNTcgNDQuMjU2NCA2MC41OTcyIDQ0LjUwMzUgNjAuMDk3IDQ0LjU1NDVWNDQuNTU0NVoiIGZpbGw9IiNDNzhCNEQiLz4KPHBhdGggaWQ9IlZlY3Rvcl8zNiIgZD0iTTQ5Ljg3NzYgMzIuODIzNkgzNi4wOTIxQzM1LjE4MTEgMzIuODIzMSAzNC4zMDc0IDMyLjQ2MDcgMzMuNjYyOSAzMS44MTU4QzMzLjAxODQgMzEuMTcwOSAzMi42NTU2IDMwLjI5NjIgMzIuNjU0MiAyOS4zODM3VjI2Ljk5NDRMMzQuNjQ1NyAyNi45NjczTDM0LjY2NzMgMjguMzQ3NkMzNC42NzIgMjguOTgyIDM0LjkyNyAyOS41ODg4IDM1LjM3NjUgMzAuMDM1N0MzNS44MjYgMzAuNDgyNiAzNi40MzM3IDMwLjczMzQgMzcuMDY3MSAzMC43MzM0SDQ5LjQ2NTYiIGZpbGw9IiNDNzhCNEQiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo=",
+  tick:"data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiB2aWV3Qm94PSIwIDAgMjAgMjAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJzdWNjZXNzIj4KPGcgaWQ9IlVuaW9uIj4KPHBhdGggZD0iTTEzLjc3NTMgOC43NzUyOEMxNC4wMTk0IDguNTMxMiAxNC4wMTk0IDguMTM1NDcgMTMuNzc1MyA3Ljg5MTM5QzEzLjUzMTIgNy42NDczMSAxMy4xMzU1IDcuNjQ3MzEgMTIuODkxNCA3Ljg5MTM5TDkuMTY2NjcgMTEuNjE2MUw3LjEwODYxIDkuNTU4MDZDNi44NjQ1MyA5LjMxMzk4IDYuNDY4OCA5LjMxMzk4IDYuMjI0NzIgOS41NTgwNkM1Ljk4MDY1IDkuODAyMTQgNS45ODA2NSAxMC4xOTc5IDYuMjI0NzIgMTAuNDQxOUw4LjcyNDcyIDEyLjk0MTlDOC44NDE5MyAxMy4wNTkyIDkuMDAwOTEgMTMuMTI1IDkuMTY2NjcgMTMuMTI1QzkuMzMyNDMgMTMuMTI1IDkuNDkxNCAxMy4wNTkyIDkuNjA4NjEgMTIuOTQxOUwxMy43NzUzIDguNzc1MjhaIiBmaWxsPSIjNDNBOTJDIi8+CjxwYXRoIGQ9Ik0xNy41IDEwQzE3LjUgMTQuMTQyMSAxNC4xNDIxIDE3LjUgMTAgMTcuNUM1Ljg1Nzg2IDE3LjUgMi41IDE0LjE0MjEgMi41IDEwQzIuNSA1Ljg1Nzg2IDUuODU3ODYgMi41IDEwIDIuNUMxNC4xNDIxIDIuNSAxNy41IDUuODU3ODYgMTcuNSAxMFpNMTYuMjUgMTBDMTYuMjUgMTMuNDUxOCAxMy40NTE4IDE2LjI1IDEwIDE2LjI1QzYuNTQ4MjIgMTYuMjUgMy43NSAxMy40NTE4IDMuNzUgMTBDMy43NSA2LjU0ODIyIDYuNTQ4MjIgMy43NSAxMCAzLjc1QzEzLjQ1MTggMy43NSAxNi4yNSA2LjU0ODIyIDE2LjI1IDEwWiIgZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGZpbGw9IiM0M0E5MkMiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo="
+};
+/* The captain's hubs that can opt in, the one they're working in first. */
+function lmfmHubs() {
+  var cur = activeHub();
+  return S.hubs.filter(canOptLmfm).sort(function (a, b) { return (b === cur) - (a === cur); });
+}
+/* The opt-in banner on My Hubs. One for the captain, not one per hub; it goes
+   once no hub is left to opt in. */
+function lmfmBanner() {
+  if (!lmfmHubs().length) return "";
+  var li = function (t) { return '<li><img src="' + LMFM_ART.tick + '" alt="">' + t + '</li>'; };
+  return '<div class="lmfm-ban" data-testid="lmfm-banner">' +
+    '<div class="art" aria-hidden="true"><img class="blob" src="' + LMFM_ART.blob + '" alt="">' +
+      '<img class="money" src="' + LMFM_ART.money + '" alt=""><span>Earn extra</span><span>income!</span></div>' +
+    '<div class="bt"><b>Earn more with FM pickups</b><ul>' +
+      li("Your pilots pick up from sellers between delivery runs") +
+      li("Earn on every pickup, on top of your deliveries") + '</ul></div>' +
+    '<button class="btn btn-primary" id="lmfm-banner-go">Opt in for LM as FM</button>' +
+  '</div>';
+}
+
+/* The page the banner opens, the first step of LM as FM onboarding: which hub
+   (when more than one can opt in), the earning opportunity, the rates the hub
+   could get in its city, and what happens after they ask. */
+function panelLmfmOpt() {
+  var h = hubById(S.panel.lmfm.hubId), hubs = lmfmHubs();
+  var head = '<div class="crumbs">My Profile<span class="sep">›</span>My Hubs' +
+    '<span class="sep">›</span><b>Opt in for LM as FM</b></div>' +
+    '<h2 class="hub-h1"><button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+    'Opt in for LM as FM</h2>';
+  if (!canOptLmfm(h)) {
+    return head + '<div class="rs-empty"><b>There’s no hub to opt in here</b><span>Head back to My Hubs.</span></div>';
+  }
   var city = lmfmCity(h), agree = S.panel.lmfm.agree;
-  return '<div class="lmfm-scrim" id="lmfm-scrim"><div class="lmfm-pop" role="dialog" aria-modal="true" ' +
-      'aria-labelledby="lmfm-title" data-testid="lmfm-modal">' +
-    '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
-    '<h3 id="lmfm-title">Earn more from ' + esc(h.name) + ' with FM pickups</h3>' +
-    '<p>Your riders already cover this area for deliveries. Between delivery runs, they can pick up ' +
-      'parcels from sellers nearby and bring them to the hub. You earn on every pickup, on top of what ' +
-      'you earn from last mile deliveries. Pickups get their own capacity at the hub, so they don’t ' +
-      'use up your delivery allocation.</p>' +
+  return head +
+    '<div class="pcard lmfm-page" style="max-width:760px" data-testid="lmfm-opt-page"><div style="padding:24px 24px">' +
+    '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:8px;line-height:24px">' +
+      'Earn more with FM pickups</b>' +
+    '<p style="margin:0 0 20px;font-size:13px;color:var(--muted);line-height:20px">Your pilots already cover ' +
+      'this area for deliveries. Between delivery runs, they can pick up parcels from sellers nearby and bring ' +
+      'them to the hub. You earn on every pickup, on top of what you earn from last mile deliveries. Pickups ' +
+      'get their own capacity at the hub, so they don’t use up your delivery allocation.</p>' +
+    '<span class="cap">' + (hubs.length > 1 ? 'Choose the hub to opt in' : 'Hub') + '</span>' +
+    (hubs.length > 1
+      ? '<div role="radiogroup" aria-label="Choose the hub to opt in" style="margin-bottom:20px">' +
+        hubs.map(function (x) {
+          return '<button type="button" class="choice' + (x === h ? ' on' : '') + '" role="radio" aria-checked="' +
+            (x === h ? 'true' : 'false') + '" data-lmfmhub="' + esc(x.id) + '"><span class="radio"></span>' +
+            '<span class="ct"><b>' + esc(x.name) + ' (' + esc(x.code) + ')</b><span>' + esc(x.address) + '</span></span></button>';
+        }).join("") + '</div>'
+      : '<p style="margin:0 0 20px;font-size:13px;font-weight:600;color:var(--ink);line-height:20px">' +
+        esc(h.name) + ' (' + esc(h.code) + ')</p>') +
     '<span class="cap">Potential rate card in ' + esc(city) + '</span>' +
     lmfmPotentialHtml(h) +
     '<div class="notice warn" data-testid="lmfm-disclaimer" style="margin:16px 0"><b>Subject to your Area ' +
@@ -5580,7 +5640,7 @@ function lmfmModal() {
     '</ol>' +
     '<label class="check-row" style="margin:0 0 16px">' +
       '<input type="checkbox" id="lmfm-agree"' + (agree ? ' checked' : '') + '>' +
-      '<span class="cl"><b>I want to run FM pickups from this hub</b>' +
+      '<span class="cl"><b>I want to run FM pickups from ' + esc(h.name) + ' (' + esc(h.code) + ')</b>' +
       '<span>I understand the rate card is subject to my Area Manager’s approval, and the request ' +
         'needs my Area Manager’s and Cluster Head’s approval.</span></span></label>' +
     '<div style="display:flex;gap:12px;justify-content:flex-end">' +
@@ -5640,19 +5700,79 @@ function lmfmHubRows(h) {
     'Got it</button></div>');
 }
 
-/* The terms a captain agrees to with the FM rate card, for FM pickups at a
-   converted LM hub. Their LM agreement stays as it is. */
-var LMFM_TERMS = [
-  "These terms add FM pickups to your hub. Your last mile agreement and last mile rates don’t change.",
-  "You are paid for every FM pickup shipment at the rate for your hub’s order slab, as set in your FM rate card.",
-  "FM pickups have their own capacity at the hub. Don’t use your delivery capacity for them.",
-  "Use Manage Pickup for seller pickups. Keep forward bags and RTO bags physically apart, and put both on the same challan.",
-  "Only pilots who have opted in to FM work at your hub can do FM pickups.",
-  "A parcel lost or damaged while at your hub is handled as per VALMO’s loss policy.",
-  "VALMO may propose a revised FM rate card, with the date it would apply from. It applies only once you agree to it.",
-  "To stop FM pickups at this hub, speak to your Area Manager. Either side can end FM pickups with 30 days’ written notice.",
-  "Your acceptance is recorded with the date and time, for your records."
+/* The legal terms and conditions a captain accepts with a rate card: once with
+   the FM rate card when an LM hub takes on FM pickups, and again with every
+   rate card update. The first clause says which; the rest are the same. A draft
+   for Legal to replace with the final text. */
+var RATE_TERMS_VERSION = "Rate card terms v1";
+var RATE_TERMS = [
+  { h:"Definitions", p:[
+    "“VALMO” means the VALMO logistics platform and the company operating it. “You” means the captain " +
+    "named on this hub. “Hub” means the hub with the code shown above. “Services” means the first mile " +
+    "(FM) pickup services you provide from the Hub. “Rate card” means the rate card shown above, as " +
+    "accepted by you in the app.",
+    "“Service agreement” means the agreement you accepted when the Hub was onboarded. “SOP” means the " +
+    "standard operating procedures VALMO issues to you in the app or in writing."] },
+  { h:"Payment", p:[
+    "VALMO will pay you for each shipment handled under the Services at the rate in the Rate card for " +
+    "the Hub’s monthly order slab. Payouts are made on VALMO’s regular payout cycle to the bank account " +
+    "on file.",
+    "Payouts are made after deducting taxes required by law, including TDS, and any amount recoverable " +
+    "under these terms. Where GST applies, you will raise a valid tax invoice and VALMO will pay GST as " +
+    "per law."] },
+  { h:"Rate revisions", p:[
+    "VALMO may propose a revised rate card, with the date it would apply from. A revision applies only " +
+    "after you accept it in the app, from that date or the day you accept, whichever is later. A " +
+    "revision never applies to any day before you accept it. Until then, your current Rate card applies."] },
+  { h:"Your obligations", p:[
+    "You will provide the Services in line with the SOP, scan every shipment at pickup and at handover, " +
+    "keep the Hub’s declared capacity, staff and facilities available during published operating " +
+    "windows, and use only pilots who are trained and set up for the Services.",
+    "You will comply with all applicable laws, including labour, tax, safety and motor vehicle laws, and " +
+    "keep the licences and registrations the Services need."] },
+  { h:"Custody, loss and damage", p:[
+    "Shipments are in your custody from the pickup scan until they are handed over and scanned out. Loss " +
+    "of or damage to a shipment in your custody is handled under VALMO’s loss policy. VALMO may recover " +
+    "the amount due under that policy from your payouts, after telling you in the app."] },
+  { h:"Confidentiality and data", p:[
+    "You will use seller, customer and shipment information only to provide the Services, keep it " +
+    "confidential, and not share it with anyone else. You will handle personal data as required by the " +
+    "Digital Personal Data Protection Act, 2023 and VALMO’s data policies."] },
+  { h:"Independent service provider", p:[
+    "You provide the Services as an independent service provider. Nothing in these terms makes you, or " +
+    "anyone you engage, an employee, partner or agent of VALMO. You are responsible for the people you " +
+    "engage, including their pay and statutory dues."] },
+  { h:"Limitation of liability", p:[
+    "Neither party is liable to the other for indirect or consequential loss. Except for amounts due under " +
+    "the loss policy, fraud or wilful misconduct, each party’s total liability under these terms is " +
+    "limited to the payouts made to you for the Services in the three months before the claim."] },
+  { h:"Term, suspension and termination", p:[
+    "These terms apply until the Services end. Either party may end the Services with 30 days’ written " +
+    "notice. VALMO may suspend or end the Services at once for fraud, a material breach of these terms or " +
+    "the SOP, or a safety risk. Amounts due on either side are settled against the final invoice."] },
+  { h:"Governing law and disputes", p:[
+    "These terms are governed by the laws of India. Raise any dispute first with your Area Manager; if it " +
+    "isn’t resolved within 30 days, the courts at Bengaluru have exclusive jurisdiction."] },
+  { h:"Acceptance", p:[
+    "Ticking the box and tapping the agree button is your acceptance of these terms and the Rate card. It " +
+    "is recorded with the date and time and is binding on you as a signed document would be, under the " +
+    "Information Technology Act, 2000. You can view what you accepted in the app at any time."] }
 ];
+/* The terms as a scrollable document. `scope` is the first clause: what this
+   acceptance covers. */
+function rateTermsHtml(scope, testid) {
+  return '<span class="cap" style="display:block;font-size:11px;font-weight:700;color:var(--cyan-label);' +
+      'margin:8px 0 8px;line-height:16px">Terms and conditions</span>' +
+    '<div class="scrollbox legal" data-testid="' + (testid || "rate-terms") + '">' +
+      '<p><b>Rate card agreement: terms and conditions</b><span class="mute"> · ' +
+        esc(RATE_TERMS_VERSION) + '</span></p>' +
+      '<p><b>1. Scope.</b> ' + esc(scope) + '</p>' +
+      RATE_TERMS.map(function (c, i) {
+        return '<p><b>' + (i + 2) + '. ' + esc(c.h) + '.</b> ' + c.p.map(esc).join(" ") + '</p>';
+      }).join("") +
+      '<p><b>End of terms and conditions.</b></p>' +
+    '</div>';
+}
 /* The approved FM rate card, for the captain to agree to: the tentative card
    they saw when they asked beside the one the Area Manager set, then the terms,
    and both acceptances. */
@@ -5682,13 +5802,10 @@ function panelLmfmAgree() {
         '<div><span class="cap">Set by your Area Manager · your FM rate card</span>' +
           rateTableHtml(lmfmCard(r), "lmfm-card", { noTp:true }) + '</div>' +
       '</div>' +
-      '<span class="cap" style="display:block;font-size:11px;font-weight:700;color:var(--cyan-label);' +
-        'margin:8px 0 8px;line-height:16px">Terms and conditions</span>' +
-      '<div class="scrollbox" data-testid="lmfm-terms">' +
-        '<p><b>FM pickups at hub ' + esc(h.code) + '</b></p>' +
-        LMFM_TERMS.map(function (t, i) { return '<p>' + (i + 1) + '. ' + esc(t) + '</p>'; }).join("") +
-        '<p><b>End of terms.</b></p>' +
-      '</div>' +
+      rateTermsHtml("These terms apply to the FM pickup services you provide from hub " + h.code + " (" +
+        h.name + ") at the Rate card above. They are in addition to your service agreement for last mile " +
+        "deliveries from the Hub, which, with your last mile rates, does not change. Where the two differ " +
+        "on FM pickups, these terms apply.", "lmfm-terms") +
       '<label class="check-row" style="margin:0 0 12px">' +
         '<input type="checkbox" id="lmfm-agree-check"' + (rateOkd ? ' checked' : '') + '>' +
         '<span class="cl"><b>I accept the FM rate card set by my Area Manager</b>' +
@@ -5953,12 +6070,21 @@ function panelRateAgree() {
       (noTpHub(h) ? '' :
       '<div class="notice info" data-testid="combined-blurb"><b>Combined rate card</b>' +
         'You get your order rate plus the touchpoint rate, paid together.</div>') +
-      '<label class="check-row" style="margin:8px 0 16px">' +
+      rateTermsHtml("These terms apply to the services you provide from hub " + u.hubCode + " (" + u.hubName +
+        ") at the updated Rate card above, from " + fmtIso(u.effectiveFrom) + " or the day you accept, whichever " +
+        "is later. They are in addition to your service agreement for the Hub. Where the two differ on rates " +
+        "and payment, these terms apply.", "rate-terms") +
+      '<label class="check-row" style="margin:0 0 12px">' +
         '<input type="checkbox" id="rate-agree-check"' + (S.panel.rateAgreeChecked ? ' checked' : '') + '>' +
         '<span class="cl"><b>I have read the updated rate card and agree to it</b>' +
         '<span>This replaces your current rates for this hub from that date.</span></span></label>' +
+      '<label class="check-row" style="margin:0 0 16px">' +
+        '<input type="checkbox" id="rate-terms-check"' + (S.panel.rateTermsChecked ? ' checked' : '') + '>' +
+        '<span class="cl"><b>I have read and accept the terms and conditions</b>' +
+        '<span>Both acceptances are saved with the update.</span></span></label>' +
       '<div style="display:flex;justify-content:flex-end">' +
-        '<button class="btn btn-primary" id="rate-agree"' + (S.panel.rateAgreeChecked ? '' : ' disabled') + '>' +
+        '<button class="btn btn-primary" id="rate-agree"' +
+          (S.panel.rateAgreeChecked && S.panel.rateTermsChecked ? '' : ' disabled') + '>' +
           'Agree to updated rate card</button></div>' +
       '<p style="margin:16px 0 0;font-size:12px;color:var(--muted);line-height:16px" data-testid="rate-questions">' +
         'Questions about this change? Call your Area Manager, ' + esc(u.by) + ', on ' +
@@ -6052,14 +6178,6 @@ function hubEditBlock(h) {
     '<div style="display:flex;gap:12px;justify-content:flex-end">' +
       '<button class="btn btn-ghost" id="he-cancel">Cancel</button>' +
       '<button class="btn btn-primary" id="he-submit">Send to Area Manager</button></div>' +
-    /* a live LM hub can ask to run FM pickups too */
-    (canOptLmfm(h)
-      ? '<div class="prow" data-testid="lmfm-opt" style="margin:20px -20px -20px;padding:16px 20px;' +
-          'border-top:1px solid var(--line-soft)"><div class="pl"><span class="k">FM pickups</span>' +
-          '<span class="v">Earn more by having your riders pick up from sellers nearby</span></div>' +
-          '<div class="pr"><button class="btn btn-ghost" data-lmfmopt="' + esc(h.id) + '">' +
-          'Opt for LM as FM</button></div></div>'
-      : '') +
   '</div>';
 }
 var HE_MAP_HINT = "Tap the map to move the pin, or paste a Google Maps link. The pin must be inside the pincode above.";
@@ -6128,6 +6246,7 @@ function panelHubs() {
   var out = '<div class="crumbs">My Profile<span class="sep">›</span><b>My Hubs</b></div>' +
     '<h2 class="hub-h1"><button id="hub-back"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>My Profile</h2>' +
     panelTabs("hubs") +
+    lmfmBanner() +
     closedHubNotice() +
     '<div class="hubs-head"><b>Active hubs (' + active.length + ')</b>' +
       '<button class="btn btn-primary" id="hub-add">＋ Add new hub</button></div>';
@@ -10613,14 +10732,19 @@ var A = {
 
   /* ---- hub edits: captain asks, Area Manager decides ---- */
   /* ---- LM as FM: a live LM hub asks to run FM pickups too ---- */
+  /* From the banner: the first hub that can opt in, or the one picked on the page. */
   lmfmOpen: function (hubId) {
-    if (!canOptLmfm(hubById(hubId))) return;
-    S.panel.lmfm = { hubId:hubId, agree:false };
+    var h = hubId ? hubById(hubId) : lmfmHubs()[0];
+    if (!canOptLmfm(h)) return;
+    if (S.panel.section === "lmfmopt" && S.panel.lmfm.hubId === h.id) return;   // already picked: keep the tick
+    S.panel.lmfm = { hubId:h.id, agree:false };
+    S.panel.hubEdit = blankPanel().hubEdit;
+    S.screen = "panel"; S.panel.section = "lmfmopt"; S.panel.bellOpen = false;
     save(); render();
   },
   lmfmClose: function () {
     S.panel.lmfm = { hubId:null, agree:false };
-    save(); render();
+    A.panelNav("hubs");
   },
   lmfmCheck: function (v) {
     S.panel.lmfm.agree = !!v;
@@ -10647,9 +10771,7 @@ var A = {
     r.rate.touchpoint = fixedTp(LMFM_TYPE, r.city);
     S.adminRequests.unshift(r);
     h.lmfm = { reqId:id, submittedOn:fmtDay(new Date()), potential:lmfmPotentialCard(h) };
-    S.panel.lmfm = { hubId:null, agree:false };
-    S.panel.hubEdit = blankPanel().hubEdit;
-    save(); render();
+    A.lmfmClose();
   },
   /* A rejection read, or the go-live note read. A rejected hub can ask again. */
   lmfmDismiss: function (hubId) {
@@ -10870,21 +10992,29 @@ var A = {
     var u = rateUpdateById(id);
     if (!u || !hubById(u.hubId)) return;
     S.screen = "panel"; S.panel.section = "rateagree"; S.panel.bellOpen = false;
-    S.panel.rateUpdateId = id; S.panel.rateAgreeChecked = false;
+    S.panel.rateUpdateId = id; S.panel.rateAgreeChecked = false; S.panel.rateTermsChecked = false;
     save(); render(); toTop();
   },
   rateAgreeCheck: function (v) {
     S.panel.rateAgreeChecked = !!v;
     var b = document.getElementById("rate-agree");
-    if (b) b.disabled = !v;
+    if (b) b.disabled = !(S.panel.rateAgreeChecked && S.panel.rateTermsChecked);
+    save();
+  },
+  rateTermsCheck: function (v) {
+    S.panel.rateTermsChecked = !!v;
+    var b = document.getElementById("rate-agree");
+    if (b) b.disabled = !(S.panel.rateAgreeChecked && S.panel.rateTermsChecked);
     save();
   },
   /* Agreeing publishes it as the hub's next version, from its day. */
   rateAgree: function () {
     var u = rateUpdateById(S.panel.rateUpdateId);
-    if (!u || u.status !== "captain" || !S.panel.rateAgreeChecked || !hubById(u.hubId)) return;
+    if (!u || u.status !== "captain" || !S.panel.rateAgreeChecked || !S.panel.rateTermsChecked ||
+        !hubById(u.hubId)) return;
     captainAgree(u);
-    S.panel.rateAgreeChecked = false;
+    u.termsAgreed = RATE_TERMS_VERSION;
+    S.panel.rateAgreeChecked = false; S.panel.rateTermsChecked = false;
     save(); render(); toTop();
   },
   rateHistoryPage: function (step) {
@@ -11745,7 +11875,7 @@ function lmfmStartActivation(h) {
   var r = lmfmReq(h);
   h.lmfm.agreedOn = fmtDay(new Date());
   h.lmfm.card = lmfmCard(r);
-  h.lmfm.termsAgreed = LMFM_TERMS.slice();
+  h.lmfm.termsAgreed = RATE_TERMS_VERSION;
   h.lmfm.act = { status:"running", done:{}, failed:false };
   if (r) r.agreedOn = h.lmfm.agreedOn;
 }
@@ -12541,6 +12671,7 @@ function bindPanel() {
     el.addEventListener("click", function () { A.openRateAgree(el.getAttribute("data-rateagree")); });
   });
   on("rate-agree-check", "change", function (e) { A.rateAgreeCheck(e.target.checked); });
+  on("rate-terms-check", "change", function (e) { A.rateTermsCheck(e.target.checked); });
   on("rate-agree", "click", A.rateAgree);
   on("rh-newer", "click", function () { A.rateHistoryPage(-1); });
   on("rh-older", "click", function () { A.rateHistoryPage(1); });
@@ -12556,7 +12687,7 @@ function bindPanel() {
     el.addEventListener("click", function () { A.amChangeDismiss(el.getAttribute("data-amdismiss")); });
   });
   /* LM as FM */
-  [["data-lmfmopt", "lmfmOpen"], ["data-lmfmdismiss", "lmfmDismiss"], ["data-lmfmagree", "lmfmAgreeOpen"],
+  [["data-lmfmhub", "lmfmOpen"], ["data-lmfmdismiss", "lmfmDismiss"], ["data-lmfmagree", "lmfmAgreeOpen"],
    ["data-lmfmact", "lmfmActOpen"]]
     .forEach(function (b) {
       Array.prototype.forEach.call(document.querySelectorAll("[" + b[0] + "]"), function (el) {
@@ -12566,7 +12697,7 @@ function bindPanel() {
   on("lmfm-agree", "change", function (e) { A.lmfmCheck(e.target.checked); });
   on("lmfm-cancel", "click", A.lmfmClose);
   on("lmfm-submit", "click", A.lmfmSubmit);
-  on("lmfm-scrim", "click", function (e) { if (e.target.id === "lmfm-scrim") A.lmfmClose(); });
+  on("lmfm-banner-go", "click", function () { A.lmfmOpen(); });
   on("lmfm-agree-check", "change", function (e) { A.lmfmAgreeCheck(e.target.checked); });
   on("lmfm-terms-check", "change", function (e) { A.lmfmTermsCheck(e.target.checked); });
   on("lmfm-agree-go", "click", A.lmfmAgree);

@@ -488,8 +488,11 @@ past.
 **The captain agrees to every rate card update.** (This replaces the publish-and-notify
 approach agreed with Legal, which is no longer being taken.) *Review and agree* — from the
 bell, which is also sent by SMS and email, or from the hub card — shows the current card beside
-the updated one and the day it would apply. Ticking *I have read the updated rate card and
-agree to it* opens **Agree to updated rate card**; nothing applies until then. Questions go
+the updated one and the day it would apply, then the legal **terms and conditions** of the rate
+card agreement (*Rate card terms v1*, a draft for Legal to replace). Ticking both *I have read
+the updated rate card and agree to it* and *I have read and accept the terms and conditions*
+opens **Agree to updated rate card**; nothing applies until then, and the terms version
+accepted is kept with the update. Questions go
 to the Area Manager by phone; there is no decline. Changes stay **prospective only**: an
 update applies from its day, or from the day the captain agrees if that's later — never
 before. The onboarding agreement says the same: a revised rate card applies only once the
@@ -509,8 +512,11 @@ them, but they are explicitly marked out of scope rather than faked.
 
 ### LM as FM: a live LM hub runs FM pickups too
 
-An active LM hub's **Edit hub details**, once expanded, ends with **Opt for LM as FM**. It
-opens a window that explains the extra income (the hub's riders pick up from sellers nearby
+My Hubs opens with a banner, styled on the Payments page banner in Figma, that invites the captain
+to use their pilots for seller pickups and earn extra income. Its button, **Opt in for LM as FM**,
+goes to the opt-in page. There is one banner for the captain, shown while any active LM hub can
+still opt in; when more than one can, the page asks which hub, starting on the one the captain is
+working in. The page explains the extra income (the hub's pilots pick up from sellers nearby
 between delivery runs, with their own capacity so pickups don't use the delivery allocation),
 shows the potential rate card in the hub's city (the LM as FM ceilings, as "up to" rates, with no
 touchpoint rate: on an LM as FM hub the touchpoint rate goes to the pilots, so no captain view of
@@ -535,8 +541,8 @@ sends-back included. The Cluster Head's review is shorter than an onboarding's: 
 already runs the hub, so there is no interview and no rating, only the read-only rate card and a
 reason for sending it back. Once approved, the captain opens **FM rate card and agreement** from
 the hub card. It shows the tentative rate card they saw when they asked (kept with the request)
-beside the one the Area Manager set, then the terms and conditions for FM pickups, and two
-acceptances, the rate card and the terms, as in FM onboarding's Agreements. Agreeing opens
+beside the one the Area Manager set, then the same legal terms and conditions as a rate card
+update, scoped to FM pickups at the hub, and two acceptances, the rate card and the terms, as in FM onboarding's Agreements. Agreeing opens
 **FM activation**, the same screen as FM onboarding's activation, with three
 steps: **Hub profile update**, **Partner ID** and **Agreements** ("Your signed agreements are
 saved."). The steps run one after another; a failure pauses activation at that step, and
@@ -1272,8 +1278,8 @@ npm install && npm test
    again, a new application with a new request ID and nothing filled in, the same Aadhaar, PAN,
    bank account and GSTIN verifying again; and for a live captain adding a hub, back to My Hubs
    with a note, the in-progress hub gone and their account and live hubs untouched
-42. **LM as FM**: Opt for LM as FM offered only in an active LM hub's expanded Edit hub details;
-   the window's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
+42. **LM as FM**: one opt-in banner on My Hubs while an active LM hub can opt in, and nothing in
+   Edit hub details; its button going to a page that offers only those hubs; the page's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
    the approvals, with Send request waiting on the tick; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
    the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
