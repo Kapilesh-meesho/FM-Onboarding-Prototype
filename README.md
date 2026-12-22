@@ -513,16 +513,30 @@ them, but they are explicitly marked out of scope rather than faked.
 ### LM as FM: a live LM hub runs FM pickups too
 
 My Hubs opens with a banner, styled on the Payments page banner in Figma, that invites the captain
-to use their pilots for seller pickups and earn extra income. Its button, **Opt in for LM as FM**,
-goes to the opt-in page. There is one banner for the captain, shown while any active LM hub can
-still opt in; when more than one can, the page asks which hub, starting on the one the captain is
-working in. The page explains the extra income (the hub's pilots pick up from sellers nearby
+to use their pilots for seller pickups and earn extra income. Every hub runs on its own track: one
+hub's request never waits for, changes or cancels another's. There is only ever one banner, and it
+carries the most urgent thing:
+
+| Where the captain's LM hubs stand | Banner | Button |
+|---|---|---|
+| None has opted in | Earn more with FM pickups | Opt in for LM as FM |
+| One is under review, being set up or live, others can opt in | Add FM pickups to another hub, with the number under review | Opt in another hub |
+| One FM rate card to agree to, nothing else to do | Your FM rate card is ready | Review and agree (opens it) |
+| Several to agree to | N FM rate cards are ready | Review and agree |
+| Any to agree to, and others can opt in | The same, plus how many more can opt in | Go to LM as FM |
+| Nothing to do | No banner; the hub cards show the status | |
+
+Apart from the single rate card, the button opens the **LM as FM** page: every live LM hub, grouped
+by Needs your action, Opt in, In progress and Live. The captain ticks one or several hubs to opt in,
+Non-GST hubs included, whatever the others are waiting for. A captain with a single LM hub skips this
+page. The opt-in page then explains the extra income (the hub's pilots pick up from sellers nearby
 between delivery runs, with their own capacity so pickups don't use the delivery allocation),
-shows the potential rate card in the hub's city (the LM as FM ceilings, as "up to" rates, with no
+shows the potential rate card in each hub's city (the LM as FM ceilings, as "up to" rates, with no
 touchpoint rate: on an LM as FM hub the touchpoint rate goes to the pilots, so no captain view of
 an LM as FM rate card shows one), and
 says the rate card is subject to the Area Manager's approval and the request to the Area
-Manager's and Cluster Head's. The captain ticks the agreement and sends it.
+Manager's and Cluster Head's. The captain ticks one agreement naming every hub, and each hub goes
+as its own request.
 
 Personal, KYC, hub and background details are already on file from the LM onboarding, so
 nothing is asked again. The request goes to the Area Manager's desk like an onboarding
@@ -539,8 +553,9 @@ onboarding, **LM as FM** for a converting LM hub.
 Then the Cluster Head, and BizFin above the ceiling, as for an onboarding request,
 sends-back included. The Cluster Head's review is shorter than an onboarding's: the captain
 already runs the hub, so there is no interview and no rating, only the read-only rate card and a
-reason for sending it back. Once approved, the captain opens **FM rate card and agreement** from
-the hub card. It shows the tentative rate card they saw when they asked (kept with the request)
+reason for sending it back. Once approved, the captain opens
+**FM rate card and agreement** from the My Hubs banner or the LM as FM page, one hub at a time. The hub card only shows the status. The page shows the tentative rate card they saw
+when they asked (kept with the request)
 beside the one the Area Manager set, then the same legal terms and conditions as a rate card
 update, scoped to FM pickups at the hub, and two acceptances, the rate card and the terms, as in FM onboarding's Agreements. Agreeing opens
 **FM activation**, the same screen as FM onboarding's activation, with three
@@ -1279,12 +1294,14 @@ npm install && npm test
    bank account and GSTIN verifying again; and for a live captain adding a hub, back to My Hubs
    with a note, the in-progress hub gone and their account and live hubs untouched
 42. **LM as FM**: one opt-in banner on My Hubs while an active LM hub can opt in, and nothing in
-   Edit hub details; its button going to a page that offers only those hubs; the page's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
+   Edit hub details; its button going to the LM as FM page, which offers only those hubs; the
+   opt-in page's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
    the approvals, with Send request waiting on the tick; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
    the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
    hub type or payout on the rate card; the Cluster Head approving to the captain with no
-   interview or rating; no touchpoint rate in any captain view; the captain seeing the
+   interview or rating; no touchpoint rate in any captain view; the banner turning into the rate
+   card one, with the hub card showing only the status, and back after; the captain seeing the
    tentative rate card beside the Area Manager's, and the terms, and agreeing only with both
    ticks, which opens FM activation with its three steps and none of
    the systems behind them named; a failure that pauses it, shown on the hub card and the
@@ -1295,6 +1312,10 @@ npm install && npm test
    activated; a New FM or LM as FM tag on every request in the AM and CH lists and on the
    request itself; and the two sample LM as FM requests on the AM's desk, one taken through the
    AM's steps in the panel and one through the AM, CH and BizFin from the simulator
+   **Across hubs**: a hub opting in while another is with the Cluster Head, and while another waits
+   for Review and agree; one banner throughout, counting two rate cards; several hubs in two cities
+   sent at once as separate requests; one rejected without stopping the other; and a captain with a
+   single LM hub skipping the LM as FM page
 
 Six notes on how the tests drive the app:
 

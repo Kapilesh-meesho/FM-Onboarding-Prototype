@@ -6217,11 +6217,15 @@ async function testLmAsFm() {
   const cardText = (id) => card(id).textContent.replace(/\s+/g, " ");
   const hub = (id) => api.state.hubs.filter(h => h.id === id)[0];
   const optIn = (id) => {
+    A.openPanel("hubs", "hubs");
     click(doc, "lmfm-banner-go");
-    if (exists(doc, '[data-lmfmhub="' + id + '"]')) clickSel(doc, '[data-lmfmhub="' + id + '"]');
-    eq(api.state.panel.lmfm.hubId, id, "the banner's page opts in " + id);
+    const box = sel(doc, '[data-lmfmpick="' + id + '"]');
+    if (!box.checked) box.click();
+    click(doc, "lmfm-continue");
+    eq(api.state.panel.lmfm.hubIds, [id], "the banner leads to opting in " + id);
     setCheck(doc, "lmfm-agree", true);
     click(doc, "lmfm-submit");
+    A.openPanel("hubs", "hubs");
   };
 
   devClick(doc, "as:existing");
@@ -6242,19 +6246,24 @@ async function testLmAsFm() {
   check(!H.canOptLmfm(hub("hub-kdg")), "an FM hub can't opt in");
   check(!H.canOptLmfm(hub("hub-jyp")), "nor can an inactive LM hub");
 
-  /* --- the page: the hub, the opportunity, the potential rates, the disclaimer --- */
+  /* --- the LM as FM page: every live LM hub, ticked to opt in --- */
   click(doc, "lmfm-banner-go");
-  eq(api.state.panel.section, "lmfmopt", "the button goes to the opt-in page");
+  eq(api.state.panel.section, "lmfm", "the button goes to the LM as FM page");
+  eq([...doc.querySelectorAll("[data-lmfmpick]")].map(b => b.getAttribute("data-lmfmpick")).sort(), ["hub-aqt", "hub-beu"],
+     "which offers only the hubs that can opt in, a Non-GST one included");
+  check([...doc.querySelectorAll("[data-lmfmpick]")].every(b => !b.checked) && disabled(doc, "lmfm-continue"),
+        "none ticked, so Continue waits");
+  $(doc, "lmfm-all").click();
+  eq($(doc, "lmfm-continue").textContent, "Continue with 2 hubs", "Select all ticks both");
+  sel(doc, '[data-lmfmpick="hub-aqt"]').click();
+  eq($(doc, "lmfm-continue").textContent, "Continue with 1 hub", "unticking one leaves the other");
+  check(!$(doc, "lmfm-all").checked, "and Select all with it");
+
+  /* --- the opt-in page: the opportunity, the potential rates, the disclaimer --- */
+  click(doc, "lmfm-continue");
+  eq(api.state.panel.section, "lmfmopt", "Continue goes to the opt-in page");
   const pop = () => sel(doc, '[data-testid="lmfm-opt-page"]').textContent.replace(/\s+/g, " ");
-  eq([...doc.querySelectorAll("[data-lmfmhub]")].map(b => b.getAttribute("data-lmfmhub")).sort(), ["hub-aqt", "hub-beu"],
-     "which offers only the hubs that can opt in");
-  eq(api.state.panel.lmfm.hubId, api.state.activeHubId, "starting on the hub the captain is working in");
-  setCheck(doc, "lmfm-agree", true);
-  clickSel(doc, '[data-lmfmhub="hub-aqt"]');
-  check($(doc, "lmfm-agree").checked, "picking the same hub again keeps the tick");
-  clickSel(doc, '[data-lmfmhub="hub-beu"]');
-  check(!$(doc, "lmfm-agree").checked && pop().indexOf("I want to run FM pickups from Indiranagar Hub (BEU)") >= 0,
-        "picking another hub clears it, and the agreement names that hub");
+  check(pop().indexOf("I want to run FM pickups from Indiranagar Hub (BEU)") >= 0, "whose agreement names the hub");
   check(pop().indexOf("pick up parcels from sellers nearby") >= 0 && pop().indexOf("on top of what you earn") >= 0,
         "describing the extra income from pilots doing seller pickups");
   check(pop().indexOf("Potential rate card in Bengaluru") >= 0, "with the potential rate card for the hub's city");
@@ -6267,25 +6276,33 @@ async function testLmAsFm() {
         "and that the Area Manager and Cluster Head approve it");
   check(disabled(doc, "lmfm-submit"), "Send request waits for the captain to agree");
   click(doc, "lmfm-cancel");
-  eq(api.state.panel.section, "hubs", "Cancel goes back to My Hubs");
+  eq(api.state.panel.section, "lmfm", "Cancel goes back to the LM as FM page");
+  check(sel(doc, '[data-lmfmpick="hub-beu"]').checked, "with the tick kept");
   eq(H.lmfmStatus(hub("hub-beu")), null, "without sending anything");
 
-  click(doc, "lmfm-banner-go");
-  clickSel(doc, '[data-lmfmhub="hub-beu"]');
+  click(doc, "lmfm-continue");
+  check(!$(doc, "lmfm-agree").checked, "and the agreement asked for afresh");
   setCheck(doc, "lmfm-agree", true);
   check(!disabled(doc, "lmfm-submit"), "ticking the agreement opens Send request");
   click(doc, "lmfm-submit");
-  eq(api.state.panel.section, "hubs", "sending goes back to My Hubs");
+  eq(api.state.panel.section, "lmfm", "sending goes back to the LM as FM page");
+  check(sel(doc, '[data-testid="lmfm-sent"]').textContent.indexOf("Indiranagar Hub (BEU)") >= 0, "which says the request is sent");
+  const listRow = (id) => sel(doc, '[data-lmfmrow="' + id + '"]').textContent.replace(/\s+/g, " ");
+  check(listRow("hub-beu").indexOf("With your Area Manager") >= 0, "and where it stands");
+  A.openPanel("hubs", "hubs");
   const r = H.lmfmReq(hub("hub-beu"));
   check(!!r && r.kind === "lmfm" && r.stage === "am", "the request goes to the Area Manager");
   eq([r.hubCode, r.hubCategory, r.rate.payoutType, r.am.declaredVehicle], ["BEU", "lm_as_fm", "Combined", ""],
      "with the hub's own code, LM as FM, a combined payout and no declared vehicle size");
   check(exists(doc, '[data-testid="lmfm-review"]') && cardText("hub-beu").indexOf("with your Area Manager") >= 0,
         "the hub card says it's with the Area Manager");
-  check(!!banner(), "the banner stays while another LM hub can opt in");
+  check(banner().textContent.indexOf("Add FM pickups to another hub") >= 0 && banner().textContent.indexOf("1 hub under review") >= 0,
+        "the banner now offers another hub, with one under review");
+  eq($(doc, "lmfm-banner-go").textContent, "Opt in another hub", "from Opt in another hub");
   click(doc, "lmfm-banner-go");
-  check(!exists(doc, "[data-lmfmhub]") && pop().indexOf("Koramangala Hub (AQT)") >= 0,
-        "for that hub only: the first can't be asked for twice");
+  eq([...doc.querySelectorAll("[data-lmfmpick]")].map(b => b.getAttribute("data-lmfmpick") + b.checked), ["hub-aqttrue"],
+     "for that hub only, ticked ready: the first can't be asked for twice");
+  click(doc, "lmfm-continue");
   click(doc, "lmfm-cancel");
 
   /* --- the Area Manager: same checklist, vehicle size entered --- */
@@ -6340,7 +6357,16 @@ async function testLmAsFm() {
 
   /* --- the captain agrees to the FM rate card --- */
   asCaptain();
-  check(exists(doc, '[data-testid="lmfm-agree"]'), "the captain is asked to agree to the FM rate card");
+  check(banner().textContent.indexOf("Your FM rate card is ready") >= 0 &&
+        banner().textContent.indexOf("Indiranagar Hub (BEU)") >= 0, "the banner says the hub's FM rate card is ready to agree");
+  check(banner().textContent.indexOf("You can also opt in 1 more hub") >= 0 &&
+        doc.querySelectorAll('[data-testid="lmfm-banner"]').length === 1, "and that another can opt in, in the same banner");
+  eq($(doc, "lmfm-banner-go").textContent, "Go to LM as FM", "so its button goes to the LM as FM page");
+  check(cardText("hub-beu").indexOf("Awaiting your agreement") >= 0 && !card("hub-beu").querySelector("[data-lmfmagree]"),
+        "and the hub card only shows the status");
+  click(doc, "lmfm-banner-go");
+  check(sel(doc, '[data-testid="lmfm-g-todo"]').textContent.indexOf("Indiranagar Hub") >= 0 &&
+        exists(doc, '[data-lmfmpick="hub-aqt"]'), "which has the rate card to agree to, and the other hub to opt in");
   clickSel(doc, '[data-lmfmagree="hub-beu"]');
   check(exists(doc, '[data-testid="lmfm-agree-page"]'), "which opens it");
   check(sel(doc, '[data-testid="lmfm-card"]').textContent.indexOf("₹5.50 / shipment") >= 0,
@@ -6426,6 +6452,7 @@ async function testLmAsFm() {
 
   /* --- rejected by the Area Manager: the captain is told and can ask again --- */
   asCaptain();
+  check(banner().textContent.indexOf("Add FM pickups to another hub") >= 0, "once agreed, the banner is back to opting in the other hub");
   optIn("hub-aqt");
   check(devText(doc).indexOf("Area Manager · ") >= 0 && devText(doc).indexOf("Reject the request") >= 0,
         "the simulator lets the Area Manager reject it");
@@ -6516,13 +6543,112 @@ async function testLmAsFm() {
   win.close();
 }
 
+/* =========================================================================
+   42b. LM as FM across hubs: each on its own track, one banner for them all
+   ====================================================================== */
+
+async function testLmAsFmHubs() {
+  section("42b. LM as FM across hubs: each on its own track");
+  const { doc, api } = await boot();
+  const A = api.actions, H = api.helpers;
+  const hub = (id) => api.state.hubs.filter(h => h.id === id)[0];
+  const st = (id) => H.lmfmStatus(hub(id));
+  const hubs = () => A.openPanel("hubs", "hubs");
+  const ban = () => { const b = doc.querySelectorAll('[data-testid="lmfm-banner"]');
+    return b.length === 1 ? b[0].textContent.replace(/\s+/g, " ") : b.length + " banners"; };
+  const go = () => { hubs(); click(doc, "lmfm-banner-go"); };
+  const section_ = () => api.state.panel.section;
+  const rowText = (id) => sel(doc, '[data-lmfmrow="' + id + '"]').textContent.replace(/\s+/g, " ");
+  const send = (ids) => {
+    [...doc.querySelectorAll("[data-lmfmpick]")].forEach(b => {
+      if (b.checked !== (ids.indexOf(b.getAttribute("data-lmfmpick")) >= 0)) b.click(); });
+    click(doc, "lmfm-continue"); setCheck(doc, "lmfm-agree", true); click(doc, "lmfm-submit");
+  };
+  devClick(doc, "as:existing");
+  login(doc);
+  quietBell(api);
+
+  /* --- case 1: one hub with the Cluster Head, another opts in --- */
+  go(); send(["hub-aqt"]);
+  devClick(doc, "lmfm:am-ok:hub-aqt");
+  check(rowText("hub-aqt").indexOf("With your Cluster Head") >= 0, "hub A is with the Cluster Head");
+  go(); send(["hub-beu"]);
+  eq([H.lmfmReq(hub("hub-aqt")).stage, H.lmfmReq(hub("hub-beu")).stage], ["ch", "am"],
+     "hub B goes to the Area Manager and hub A stays with the Cluster Head");
+  hubs();
+  eq(ban(), "0 banners", "with both under review there's nothing to do, so no banner");
+
+  /* --- one ready, nothing else to do: straight to the agreement --- */
+  devClick(doc, "lmfm:ch-ok:hub-aqt");
+  check(ban().indexOf("Your FM rate card is ready") >= 0, "hub A approved: its rate card is in the banner");
+  eq($(doc, "lmfm-banner-go").textContent, "Review and agree", "with Review and agree");
+  click(doc, "lmfm-banner-go");
+  eq([section_(), api.state.panel.lmfmHub], ["lmfmagree", "hub-aqt"], "which opens that rate card directly");
+
+  /* --- two ready --- */
+  devClick(doc, "lmfm:am-ok:hub-beu"); devClick(doc, "lmfm:ch-ok:hub-beu");
+  hubs();
+  check(ban().indexOf("2 FM rate cards are ready") >= 0, "two approved: still one banner, counting both");
+  click(doc, "lmfm-banner-go");
+  eq(doc.querySelectorAll("[data-lmfmagree]").length, 2, "each agreed to on its own from the LM as FM page");
+  clickSel(doc, '[data-lmfmagree="hub-aqt"]');
+  setCheck(doc, "lmfm-agree-check", true); setCheck(doc, "lmfm-terms-check", true);
+  click(doc, "lmfm-agree-go");
+  eq([st("hub-aqt"), st("hub-beu")], ["setup", "agree"], "agreeing to one leaves the other waiting");
+  check(sel(doc, '[data-testid="lmfm-more"]').textContent.indexOf("1 FM rate card is ready") >= 0,
+        "and the activation screen points to it");
+  click(doc, "lmfm-list");
+  eq(section_(), "lmfm", "back to the LM as FM page");
+
+  /* --- case 2, on a fresh demo with a third LM hub in Mumbai --- */
+  const b2 = await boot(), d2 = b2.doc, s2 = b2.api, A2 = s2.actions, H2 = s2.helpers;
+  const hub2 = (id) => s2.state.hubs.filter(h => h.id === id)[0];
+  devClick(d2, "as:existing"); login(d2); quietBell(s2);
+  Object.assign(hub2("hub-jyp"), { status:"active", city:"Mumbai, Maharashtra" });
+  A2.openPanel("hubs", "hubs");
+  click(d2, "lmfm-banner-go");
+  sel(d2, '[data-lmfmpick="hub-beu"]').click(); sel(d2, '[data-lmfmpick="hub-jyp"]').click();
+  click(d2, "lmfm-continue");
+  const page = sel(d2, '[data-testid="lmfm-opt-page"]').textContent;
+  check(page.indexOf("Potential rate card in Bengaluru") >= 0 && page.indexOf("Potential rate card in Mumbai") >= 0,
+        "hubs in two cities show both cities' potential rates");
+  eq($(d2, "lmfm-submit").textContent, "Send 2 requests", "several hubs are asked for at once");
+  setCheck(d2, "lmfm-agree", true);
+  click(d2, "lmfm-submit");
+  const r = ["hub-beu", "hub-jyp"].map(id => H2.lmfmReq(hub2(id)));
+  check(r[0].id !== r[1].id && r[0].hubCode === "BEU" && r[1].hubCode === "JYP", "each as its own request");
+  eq(r.map(x => x.city), ["Bengaluru", "Mumbai"], "priced in its own city");
+  devClick(d2, "lmfm:am-reject:hub-jyp"); devClick(d2, "lmfm:am-ok:hub-beu"); devClick(d2, "lmfm:ch-ok:hub-beu");
+  eq([H2.lmfmStatus(hub2("hub-beu")), H2.lmfmStatus(hub2("hub-jyp"))], ["agree", "rejected"], "one rejected doesn't stop the other");
+  const todo = sel(d2, '[data-testid="lmfm-g-todo"]').textContent;
+  check(todo.indexOf("Review and agree") >= 0 && todo.indexOf("Not approved") >= 0, "both are listed as needing the captain");
+  check(sel(d2, '[data-lmfmpick="hub-aqt"]').checked, "the one hub left to opt in comes ticked");
+  click(d2, "lmfm-continue"); setCheck(d2, "lmfm-agree", true); click(d2, "lmfm-submit");
+  eq([H2.lmfmStatus(hub2("hub-aqt")), H2.lmfmStatus(hub2("hub-beu"))], ["review", "agree"],
+     "a hub opts in while another waits for Review and agree, which carries on waiting");
+  clickSel(d2, '[data-lmfmdismiss="hub-jyp"]');
+  check(exists(d2, '[data-lmfmpick="hub-jyp"]'), "a rejection acknowledged, that hub can be ticked again");
+
+  /* --- a captain with a single LM hub skips the LM as FM page --- */
+  const b3 = await boot(), d3 = b3.doc, s3 = b3.api;
+  devClick(d3, "as:existing"); login(d3); quietBell(s3);
+  s3.state.hubs.filter(h => h.id === "hub-beu")[0].status = "inactive";
+  s3.actions.openPanel("hubs", "hubs");
+  click(d3, "lmfm-banner-go");
+  eq(s3.state.panel.section, "lmfmopt", "a lone LM hub goes straight to the opt-in page");
+  setCheck(d3, "lmfm-agree", true);
+  click(d3, "lmfm-submit");
+  eq(s3.state.panel.section, "hubs", "and back to My Hubs once sent");
+  [api, s2, s3].forEach(x => x.stopTimers());
+}
+
 /* ------------------------------------------------------------------ run --- */
 
 (async function run() {
   const t0 = Date.now();
   /* each group runs on its own — a harness error in one is reported and the
      rest still run */
-  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication, testLmAsFm];
+  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication, testLmAsFm, testLmAsFmHubs];
   for (const g of groups) {
     try {
       await g();
