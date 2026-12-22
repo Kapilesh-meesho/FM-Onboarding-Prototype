@@ -1691,6 +1691,61 @@ img{max-width:100%}
 .lmfm-page .check-row:has(input:checked){border-color:var(--cyan-label);background:var(--cyan-bg)}
 .lmfm-steps{margin:0 0 16px;padding-left:20px;font-size:12px;color:var(--ink);line-height:20px}
 .lmfm-steps li{margin-bottom:4px}
+/* popups over My Hubs or the LM as FM page: opt in, and review and agree */
+.pop-scrim{position:fixed;inset:0;z-index:200;background:rgba(3,14,32,.5);display:flex;align-items:center;
+  justify-content:center;padding:24px}
+.pop{background:#fff;border-radius:16px;width:100%;max-width:600px;max-height:100%;display:flex;flex-direction:column;
+  box-shadow:0 24px 60px rgba(9,18,36,.3);outline:none}
+.pop .ph2{display:flex;align-items:flex-start;gap:16px;padding:20px 24px 16px;border-bottom:1px solid var(--line)}
+.pop .ph2 > div{flex:1;min-width:0}
+.pop h3{margin:0;font-size:21px;font-weight:700;line-height:28px;color:var(--ink)}
+.pop .ph2 span{display:block;font-size:13px;font-weight:500;color:var(--muted);line-height:20px;margin-top:4px}
+.pop .px{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:none;
+  border:none;color:var(--ink);cursor:pointer;padding:0}
+.pop .pb{padding:20px 24px;overflow-y:auto}
+.pop .pf{padding:16px 24px 20px;border-top:1px solid var(--line)}
+.pop .acts{display:flex;gap:12px;justify-content:flex-end}
+.pop .cap{display:block;font-size:11px;font-weight:700;color:var(--cyan-label);line-height:16px;margin:0 0 8px}
+.pop .line{margin:8px 0 16px;font-size:13px;font-weight:500;color:var(--muted);line-height:20px}
+.pop .kv{margin:0 0 8px}
+.pop .tick{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;cursor:pointer}
+.pop .tick input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--navy);cursor:pointer}
+.pop .tick b{display:block;font-size:13px;font-weight:700;color:var(--ink);line-height:20px}
+.pop .tick span span{display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:16px}
+.pop details summary{font-size:13px;font-weight:700;color:var(--cyan-ink);line-height:20px;cursor:pointer}
+.pop details .scrollbox{margin:12px 0 0}
+.media{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.media-b{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cyan-br);background:var(--cyan-bg);
+  color:var(--cyan-ink);border-radius:999px;padding:8px 16px;font-family:inherit;font-size:13px;font-weight:700;
+  line-height:20px;text-decoration:none;cursor:pointer}
+.media-b svg{width:16px;height:16px;flex:none}
+.props{list-style:none;margin:0 0 20px;padding:0}
+.props li{display:flex;gap:16px;align-items:center}
+.props li + li{margin-top:16px}
+.props .pi{flex:none;width:44px;height:44px;border-radius:12px;background:#fbeaf7;color:#9f2f8c;display:flex;
+  align-items:center;justify-content:center}
+.props .pi svg{width:24px;height:24px}
+.props b{display:block;font-size:15px;font-weight:700;color:var(--ink);line-height:20px}
+.props span span{display:block;font-size:13px;font-weight:500;color:var(--muted);line-height:20px}
+.next3{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.next3 li{background:#f6f8fb;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;
+  font-weight:600;color:var(--ink);line-height:16px}
+.next3 b{display:block;font-size:12px;color:var(--cyan-label);margin-bottom:4px}
+.keyt{list-style:none;margin:0 0 12px;padding:0}
+.keyt li{display:flex;gap:8px;font-size:13px;font-weight:600;color:var(--ink);line-height:20px}
+.keyt li + li{margin-top:8px}
+.keyt i{flex:none;font-style:normal;font-weight:800;color:var(--ok-ink)}
+.train{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:12px;padding:12px 16px 12px 12px;
+  background:#fff;margin:0 0 16px}
+.train .th{flex:none;width:96px;height:56px;border-radius:8px;background:var(--navy);color:#fff;display:flex;
+  align-items:center;justify-content:center}
+.train .th svg{width:24px;height:24px}
+.train > div{flex:1;min-width:0}
+.train b{display:block;font-size:13px;font-weight:700;color:var(--ink);line-height:20px}
+.train span{display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:16px}
+.train a.btn{flex:none;text-decoration:none}
+@media (max-width:600px){.pop-scrim{padding:0;align-items:flex-end}.pop{border-radius:16px 16px 0 0;max-height:94%}
+  .next3{grid-template-columns:1fr}.train{flex-wrap:wrap}}
 .rate-tbl th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);padding:8px 12px;
   border-bottom:1px solid var(--line);background:var(--sum-bg);line-height:16px}
 .rate-tbl td{padding:8px 12px;border-bottom:1px solid var(--line-soft);color:var(--ink)}
@@ -3218,7 +3273,8 @@ function blankPanel() {
     rateHub:null, ratePage:0,  // a hub's rate card history, and the page of it shown
     rateUpdateId:null, rateAgreeChecked:false,  // a rate card update the captain is reviewing
     rateTermsChecked:false,                    // and its terms and conditions
-    lmfm:{ hubIds:[], agree:false, sent:[] },  // LM as FM: the hubs ticked to opt in, the agreement, those just sent
+    lmfm:{ hubIds:[], sent:[] },  // LM as FM: the hubs ticked to opt in, and those just sent
+    lmfmUnder:"hubs",          // the page an LM as FM popup is open over: hubs | lmfm
     lmfmHub:null, lmfmAgreeChecked:false,      // an approved FM rate card the captain is agreeing to
     lmfmTermsChecked:false                     // and the FM pickup terms and conditions
   };
@@ -5361,20 +5417,21 @@ function hubSidebar() {
 }
 
 function viewPanel() {
-  var p = S.panel, body;
-  if (p.section === "profile")      body = p.tab === "hubs" ? panelHubs() : panelPersonal();
+  var p = S.panel, body, pop = "";
+  if (p.section === "lmfmopt") pop = popLmfmOpt();
+  else if (p.section === "lmfmagree") pop = popLmfmAgree();
+  if (p.section === "lmfmopt" || p.section === "lmfmagree") body = p.lmfmUnder === "lmfm" ? panelLmfm() : panelHubs();
+  else if (p.section === "profile")      body = p.tab === "hubs" ? panelHubs() : panelPersonal();
   else if (p.section === "hubs")    body = panelHubs();
   else if (p.section === "addhub")  body = panelAddHub();
   else if (p.section === "ratehistory") body = panelRateHistory();
   else if (p.section === "rateagree") body = panelRateAgree();
   else if (p.section === "lmfm") body = panelLmfm();
-  else if (p.section === "lmfmopt") body = panelLmfmOpt();
-  else if (p.section === "lmfmagree") body = panelLmfmAgree();
   else if (p.section === "lmfmact") body = panelLmfmAct();
   else                              body = panelPlaceholder(p.section);
-  return '<div class="hub-shell">' + hubSidebar() +
+  return '<div class="hub-shell"' + (pop ? ' inert' : '') + '>' + hubSidebar() +
          '<div class="hub-main"><div class="hub-wrap">' +
-           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div></div>';
+           '<div class="hub-topbar">' + bellHtml() + '</div>' + body + '</div></div></div>' + pop;
 }
 
 function panelTabs(tab) {
@@ -5551,16 +5608,17 @@ function canOptLmfm(h) {
 }
 function lmfmCity(h) { return cityKey(hubCity(h)) || "Bengaluru"; }
 /* The most the hub could earn per slab: the LM as FM ceilings in its city. This
-   is the tentative rate card the captain sees before asking, and is kept on the
-   request so the agreement can show it beside the one the Area Manager set. */
+   is the tentative rate card behind the "Earn up to" the captain sees before
+   asking. It is kept on the request so the agreement can say what was shown. */
 function lmfmPotentialCard(h) {
   var row = ceilingRow(LMFM_TYPE, lmfmCity(h)) || [];
   return { slabs:slabBands(LMFM_TYPE).map(function (b, i) {
     return { from:b.from, to:b.to, rate:row[i] == null ? "" : (+row[i]).toFixed(2) };
   }) };
 }
-function lmfmPotentialHtml(h) {
-  return rateTableHtml(lmfmPotentialCard(h), "lmfm-potential", { head:"Up to", noTp:true });
+/* The best rate on a card, for "Earn up to". */
+function topRate(card) {
+  return Math.max.apply(null, card.slabs.map(function (s) { return +s.rate || 0; })).toFixed(2);
 }
 /* The rate card the Area Manager set, as the captain sees it to agree. */
 function lmfmCard(r) {
@@ -5695,6 +5753,7 @@ function panelLmfm() {
       optHtml, "lmfm-g-opt") +
     group("In progress", "Nothing for you to do here.", going, "lmfm-g-going") +
     group("Live", "These hubs run last mile deliveries and FM pickups.", live, "lmfm-g-live") +
+    (hubs.some(function (h) { return ["setup", "live"].indexOf(lmfmStatus(h)) >= 0; }) ? lmfmTrainHtml() : '') +
     (hubs.length ? '' : '<div class="rs-empty"><b>No LM hubs yet</b><span>An active LM hub can opt in for FM pickups.</span></div>');
 }
 function lmfmContinueText() {
@@ -5702,56 +5761,75 @@ function lmfmContinueText() {
   return n ? "Continue with " + nHubs(n) : "Continue";
 }
 
-/* The opt-in page for the hubs ticked: the earning opportunity, the rates they
-   could get in their cities, what happens next, and one agreement for them all.
+/* Meesho Limited runs FM; VTPL runs LM. FM work is agreed to on its own. */
+var FM_ENTITY = "Meesho Limited", LM_ENTITY = "VTPL";
+/* PLACEHOLDERS: the training video's link and the Hindi audio are still to come. */
+var FM_VIDEO_URL = "https://www.youtube.com/";
+var ICO = {
+  play:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+  sound:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  rupee:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9.5h10M7 5h3.5a4.5 4.5 0 0 1 0 9H7l7 6"/></svg>',
+  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .8 3.2 2.8 3.5 5.5"/></svg>',
+  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6zM8.5 12l2.5 2.5 4.5-5"/></svg>'
+};
+var LISTEN_TEXT = "Listen in Hindi", LISTEN_ON_TEXT = "Stop (Hindi audio to be added)";
+function listenBtn() {
+  return '<button type="button" class="media-b" data-listen aria-pressed="false">' + ICO.sound + '<span>' + LISTEN_TEXT +
+    '</span></button>';
+}
+/* The FM training video: optional, and never holds up going live. */
+function lmfmTrainHtml() {
+  return '<div class="train" data-testid="lmfm-training"><span class="th" aria-hidden="true">' + ICO.play + '</span>' +
+    '<div><b>FM training: how seller pickups work</b><span>Optional video for you and your pilots</span></div>' +
+    '<a class="btn btn-ghost" href="' + FM_VIDEO_URL + '" target="_blank" rel="noopener">Watch on YouTube</a></div>';
+}
+function popHtml(testid, title, sub, body, foot) {
+  return '<div class="pop-scrim" id="lmfm-scrim"><div class="pop" id="lmfm-pop" role="dialog" aria-modal="true" ' +
+    'aria-labelledby="lmfm-pop-title" tabindex="-1" data-testid="' + testid + '">' +
+    '<div class="ph2"><div><h3 id="lmfm-pop-title">' + title + '</h3><span>' + sub + '</span></div>' +
+      '<button class="px" id="lmfm-x" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+      '</button></div>' +
+    '<div class="pb">' + body + '</div><div class="pf">' + foot + '</div></div></div>';
+}
+function keyTermsHtml(list, testid) {
+  return '<ul class="keyt" data-testid="' + testid + '">' + list.map(function (t) {
+    return '<li><i aria-hidden="true">✓</i><span>' + esc(t) + '</span></li>'; }).join("") + '</ul>';
+}
+
+/* The opt-in popup for the hubs ticked: why, in three points, and what happens
+   next. The rate card and the terms come later, when there is one to agree to.
    Each hub still goes as its own request. */
-function panelLmfmOpt() {
-  var hubs = lmfmPicked(), head = lmfmHead("Opt in for LM as FM"), many = hubs.length > 1;
-  if (!hubs.length) {
-    return head + '<div class="rs-empty"><b>There’s no hub to opt in here</b><span>Go back and pick a hub.</span></div>';
-  }
+function popLmfmOpt() {
+  var hubs = lmfmPicked(), many = hubs.length > 1;
+  if (!hubs.length) return "";
   var cities = [];
   hubs.forEach(function (h) { if (cities.indexOf(lmfmCity(h)) < 0) cities.push(lmfmCity(h)); });
-  var names = esc(joinAnd(hubs.map(lmfmHubName))), agree = S.panel.lmfm.agree;
-  return head +
-    '<div class="pcard lmfm-page" data-testid="lmfm-opt-page"><div style="padding:24px 24px">' +
-    '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:8px;line-height:24px">' +
-      'Earn more with FM pickups</b>' +
-    '<p style="margin:0 0 20px;font-size:13px;color:var(--muted);line-height:20px">Your pilots already cover ' +
-      'this area for deliveries. Between delivery runs, they can pick up parcels from sellers nearby and bring ' +
-      'them to the hub. You earn on every pickup, on top of what you earn from last mile deliveries. Pickups ' +
-      'get their own capacity at the hub, so they don’t use up your delivery allocation.</p>' +
-    '<span class="cap">' + (many ? hubs.length + ' hubs to opt in' : 'Hub to opt in') + '</span>' +
-    '<p style="margin:0 0 20px;font-size:13px;font-weight:600;color:var(--ink);line-height:20px" data-testid="lmfm-opt-hubs">' +
-      names + '</p>' +
-    cities.map(function (c) {
-      var here = hubs.filter(function (h) { return lmfmCity(h) === c; });
-      return '<div style="margin-bottom:16px"><span class="cap">Potential rate card in ' + esc(c) +
-        (cities.length > 1 ? ' · ' + esc(joinAnd(here.map(function (h) { return h.code; }))) : '') + '</span>' +
-        lmfmPotentialHtml(here[0]) + '</div>';
-    }).join("") +
-    '<div class="notice warn" data-testid="lmfm-disclaimer" style="margin:0 0 16px"><b>Subject to your Area ' +
-      'Manager’s approval</b>These are the highest rates for LM as FM hubs in ' + esc(joinAnd(cities)) + '. Your Area ' +
-      'Manager sets ' + (many ? 'each' : 'this') + ' hub’s rate card after checking it, and it can be lower.</div>' +
+  var tops = cities.map(function (c) {
+    return topRate(lmfmPotentialCard(hubs.filter(function (h) { return lmfmCity(h) === c; })[0])); });
+  var same = tops.every(function (t) { return t === tops[0]; });
+  var upto = same ? "Earn up to ₹" + tops[0] + " per shipment"
+    : "Earn up to " + joinAnd(cities.map(function (c, i) { return "₹" + tops[i] + " in " + c; })) + " per shipment";
+  var prop = function (ic, b, t) {
+    return '<li><span class="pi">' + ic + '</span><span><b>' + esc(b) + '</b><span>' + esc(t) + '</span></span></li>';
+  };
+  return popHtml("lmfm-opt-page", "Earn more with FM pickups", esc(joinAnd(hubs.map(lmfmHubName))),
+    '<div class="media">' + listenBtn() +
+      '<a class="media-b" href="' + FM_VIDEO_URL + '" target="_blank" rel="noopener">' + ICO.play +
+        '<span>Watch how it works</span></a></div>' +
+    '<ul class="props" data-testid="lmfm-props">' +
+      prop(ICO.rupee, upto, "On top of your last mile earnings") +
+      prop(ICO.people, "Use the pilots you already have", "They pick up from sellers between delivery runs") +
+      prop(ICO.shield, "No change to your LM work", "Your delivery rates and allocation stay the same") +
+    '</ul>' +
     '<span class="cap">What happens next</span>' +
-    '<ol class="lmfm-steps">' +
-      '<li>Your Area Manager checks ' + (many ? 'each' : 'the') + ' hub and sets its FM rate card.</li>' +
-      '<li>Your Cluster Head approves ' + (many ? 'each' : 'the') + ' request.</li>' +
-      '<li>You agree to the FM rate card, and we set the hub up for pickups.</li>' +
-    '</ol>' +
-    (many ? '<p style="margin:0 0 16px;font-size:12px;color:var(--muted);line-height:16px">Each hub goes as its own ' +
-      'request, so one can go live before another.</p>' : '') +
-    '<label class="check-row" style="margin:0 0 16px">' +
-      '<input type="checkbox" id="lmfm-agree"' + (agree ? ' checked' : '') + '>' +
-      '<span class="cl"><b>I want to run FM pickups from ' + names + '</b>' +
-      '<span>I understand ' + (many ? 'each' : 'the') + ' rate card is subject to my Area Manager’s approval, and ' +
-        (many ? 'each' : 'the') + ' request needs my Area Manager’s and Cluster Head’s approval.</span></span></label>' +
-    '<div style="display:flex;gap:12px;justify-content:flex-end">' +
-      '<button class="btn btn-ghost" id="lmfm-cancel">Cancel</button>' +
-      '<button class="btn btn-primary" id="lmfm-submit"' + (agree ? '' : ' disabled') + '>' +
-        (many ? 'Send ' + hubs.length + ' requests' : 'Send request') + '</button>' +
-    '</div>' +
-  '</div></div>';
+    '<ol class="next3"><li><b>1</b>Area Manager sets your FM rate card</li><li><b>2</b>Cluster Head approves it</li>' +
+      '<li><b>3</b>You review and agree</li></ol>',
+    '<p class="line" data-testid="lmfm-disclaimer">Your Area Manager sets the final rates, and they can be lower.' +
+      (many ? ' Each hub goes as its own request.' : '') + '</p>' +
+    '<div class="acts"><button class="btn btn-ghost" id="lmfm-cancel">Not now</button>' +
+      '<button class="btn btn-primary" id="lmfm-submit">' +
+        (many ? 'Send ' + hubs.length + ' requests' : 'Send request') + '</button></div>');
 }
 
 /* On a hub's activation screen: what else is open, and the way back to it. */
@@ -5808,7 +5886,7 @@ function lmfmHubRows(h) {
     'Your hub now runs last mile deliveries and FM pickups. A few things to keep in mind:' +
     '<ul class="lmfm-steps" style="margin:8px 0 0">' + LMFM_TIPS.map(function (t) {
       return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' +
-    '<div style="margin-top:12px"><button class="btn btn-ghost" data-lmfmdismiss="' + esc(h.id) + '">' +
+    '<div style="margin-top:12px">' + lmfmTrainHtml() + '<button class="btn btn-ghost" data-lmfmdismiss="' + esc(h.id) + '">' +
     'Got it</button></div>');
 }
 
@@ -5819,7 +5897,7 @@ function lmfmHubRows(h) {
 var RATE_TERMS_VERSION = "Rate card terms v1";
 var RATE_TERMS = [
   { h:"Definitions", p:[
-    "“VALMO” means the VALMO logistics platform and the company operating it. “You” means the captain " +
+    "“VALMO” means " + FM_ENTITY + ", which runs first mile services on the VALMO platform. “You” means the captain " +
     "named on this hub. “Hub” means the hub with the code shown above. “Services” means the first mile " +
     "(FM) pickup services you provide from the Hub. “Rate card” means the rate card shown above, as " +
     "accepted by you in the app.",
@@ -5885,50 +5963,39 @@ function rateTermsHtml(scope, testid) {
       '<p><b>End of terms and conditions.</b></p>' +
     '</div>';
 }
-/* The approved FM rate card, for the captain to agree to: the tentative card
-   they saw when they asked beside the one the Area Manager set, then the terms,
-   and both acceptances. */
-function panelLmfmAgree() {
+/* PLACEHOLDER: the points Legal wants called out above the full terms. */
+var LMFM_KEY_TERMS = [
+  "No change to your LM work, LM rates or agreement with " + LM_ENTITY,
+  "Paid for every shipment, on your regular payout cycle",
+  "Lost or damaged shipments follow VALMO’s loss policy",
+  "You can stop FM work with 30 days’ written notice"
+];
+/* The approved FM rate card, for the captain to agree to in a popup: the card,
+   the key terms with the full ones behind a link, and the FM consent, which is
+   with Meesho Limited and separate from the LM agreement. */
+function popLmfmAgree() {
   var h = hubById(S.panel.lmfmHub), r = lmfmReq(h);
-  if (!h || !r || lmfmStatus(h) !== "agree") {
-    return lmfmHead("FM rate card and agreement") +
-      '<div class="rs-empty"><b>There’s nothing to agree to here</b><span>Head back to My Hubs.</span></div>';
-  }
+  if (!h || !r || lmfmStatus(h) !== "agree") return "";
   var rateOkd = S.panel.lmfmAgreeChecked, termsOk = S.panel.lmfmTermsChecked;
-  var tentative = h.lmfm.potential || lmfmPotentialCard(h);
-  return lmfmHead("FM rate card and agreement") +
-    '<div class="pcard" data-testid="lmfm-agree-page"><div style="padding:24px 24px">' +
-      '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
-      '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:16px;line-height:24px">' +
-        esc(h.name) + '</b>' +
-      '<div class="notice info" style="margin-bottom:16px"><b>FM pickups approved</b>Your Area Manager and ' +
-        'Cluster Head approved FM pickups at this hub. Your Area Manager set the rates after checking the ' +
-        'hub. Your last mile rates don’t change.</div>' +
-      '<div class="rate-cmp">' +
-        '<div><span class="cap">Shown when you asked · tentative</span>' +
-          rateTableHtml(tentative, "lmfm-tentative", { head:"Up to", noTp:true }) + '</div>' +
-        '<div><span class="cap">Set by your Area Manager · your FM rate card</span>' +
-          rateTableHtml(lmfmCard(r), "lmfm-card", { noTp:true }) + '</div>' +
-      '</div>' +
-      rateTermsHtml("These terms apply to the FM pickup services you provide from hub " + h.code + " (" +
-        h.name + ") at the Rate card above. They are in addition to your service agreement for last mile " +
-        "deliveries from the Hub, which, with your last mile rates, does not change. Where the two differ " +
-        "on FM pickups, these terms apply.", "lmfm-terms") +
-      '<label class="check-row" style="margin:0 0 12px">' +
-        '<input type="checkbox" id="lmfm-agree-check"' + (rateOkd ? ' checked' : '') + '>' +
-        '<span class="cl"><b>I accept the FM rate card set by my Area Manager</b>' +
-        '<span>It applies to FM pickups at this hub from the day they start.</span></span></label>' +
-      '<label class="check-row" style="margin:0 0 16px">' +
-        '<input type="checkbox" id="lmfm-terms-check"' + (termsOk ? ' checked' : '') + '>' +
-        '<span class="cl"><b>I have read and accept the terms and conditions</b>' +
-        '<span>Both acceptances are saved with your agreement.</span></span></label>' +
-      '<div style="display:flex;justify-content:flex-end">' +
-        '<button class="btn btn-primary" id="lmfm-agree-go"' + (rateOkd && termsOk ? '' : ' disabled') + '>' +
-          'Agree and set up FM pickups</button></div>' +
-      '<p style="margin:16px 0 0;font-size:12px;color:var(--muted);line-height:16px">Questions about these ' +
-        'rates? Call your Area Manager, ' + esc(AM_CONTACT.name) + ', on <a href="tel:' + esc(AM_CONTACT.phone) +
-        '" style="color:var(--cyan-ink);font-weight:700;text-decoration:none">' + esc(AM_CONTACT.phone) + '</a>.</p>' +
-    '</div></div>';
+  return popHtml("lmfm-agree-page", "Review and agree", esc(lmfmHubName(h)),
+    '<div class="media">' + listenBtn() + '</div>' +
+    '<span class="cap">Your FM rate card</span>' + rateTableHtml(lmfmCard(r), "lmfm-card", { noTp:true }) +
+    '<p class="line" data-testid="lmfm-shown">You were shown up to ₹' +
+      topRate(h.lmfm.potential || lmfmPotentialCard(h)) + ' when you asked. Your Area Manager set these rates.</p>' +
+    '<span class="cap">Key terms</span>' + keyTermsHtml(LMFM_KEY_TERMS, "lmfm-key-terms") +
+    '<details><summary>Read full terms</summary>' +
+      rateTermsHtml("These terms are between you and " + FM_ENTITY + ". They apply to the FM pickup services you " +
+        "provide from hub " + h.code + " (" + h.name + ") at the Rate card above. They are separate from your " +
+        "agreement with " + LM_ENTITY + " for last mile deliveries from the Hub, which, with your last mile rates, " +
+        "does not change.", "lmfm-terms") + '</details>',
+    '<label class="tick"><input type="checkbox" id="lmfm-agree-check"' + (rateOkd ? ' checked' : '') + '>' +
+      '<span><b>I accept this FM rate card</b></span></label>' +
+    '<label class="tick"><input type="checkbox" id="lmfm-terms-check"' + (termsOk ? ' checked' : '') + '>' +
+      '<span><b>I agree to the FM terms with ' + FM_ENTITY + '</b>' +
+      '<span>Separate from your LM agreement with ' + LM_ENTITY + '</span></span></label>' +
+    '<div class="acts"><button class="btn btn-ghost" id="lmfm-cancel">Not now</button>' +
+      '<button class="btn btn-primary" id="lmfm-agree-go"' + (rateOkd && termsOk ? '' : ' disabled') + '>' +
+        'Agree and set up FM pickups</button></div>');
 }
 
 /* FM activation for a converted LM hub: the same screen as FM onboarding's
@@ -5957,7 +6024,7 @@ function panelLmfmAct() {
       '</div>' +
       '<div class="notice info" style="margin-bottom:16px"><b>Your FM payments use your Partner ID</b>' +
         'Payments for FM pickups at this hub are linked to your Partner ID (' + esc(a.partnerId || "-") +
-        '). Your last mile payments don’t change.</div>' +
+        '). Your last mile payments don’t change.</div>' + lmfmTrainHtml() +
       '<div class="tl">' + fan + '</div>' +
       '<div style="display:flex;justify-content:center;margin-top:20px">' +
         '<button class="btn btn-primary" id="lmfm-act-hubs">Back to My Hubs</button></div>';
@@ -5976,7 +6043,7 @@ function panelLmfmAct() {
         "We’re setting up FM pickups at your hub. This can take up to 30 minutes. You can close this page. " +
         "We’ll message you at " + maskPhone(S.phone) + " as soon as FM pickups are live.") +
       '<div class="notice info" style="margin-bottom:16px"><b>Your hub keeps running as it does today</b>' +
-        'Last mile deliveries carry on while FM pickups are set up.</div>' +
+        'Last mile deliveries carry on while FM pickups are set up.</div>' + lmfmTrainHtml() +
       '<div class="tl">' + fan + '</div>';
   }
   return lmfmHead("FM activation") +
@@ -10847,7 +10914,7 @@ var A = {
   /* A lone hub left to opt in comes ticked; ticks made earlier are kept. */
   lmfmListOpen: function () {
     var opt = lmfmHubs(), picked = lmfmPicked();
-    S.panel.lmfm = { hubIds:(opt.length === 1 ? opt : picked).map(function (h) { return h.id; }), agree:false, sent:[] };
+    S.panel.lmfm = { hubIds:(opt.length === 1 ? opt : picked).map(function (h) { return h.id; }), sent:[] };
     S.panel.hubEdit = blankPanel().hubEdit;
     S.screen = "panel"; S.panel.section = "lmfm"; S.panel.bellOpen = false;
     save(); render(); toTop();
@@ -10864,10 +10931,20 @@ var A = {
   },
   lmfmContinue: function () {
     if (!lmfmPicked().length) return;
-    S.panel.lmfm.agree = false; S.panel.lmfm.sent = [];
+    S.panel.lmfm.sent = [];
     S.panel.hubEdit = blankPanel().hubEdit;
+    lmfmPopOver();
     S.screen = "panel"; S.panel.section = "lmfmopt"; S.panel.bellOpen = false;
-    save(); render(); toTop();
+    save(); render(); lmfmPopFocus();
+  },
+  /* A popup closed: back to the page under it, with the ticks kept. */
+  lmfmPopClose: function () {
+    if (S.panel.section !== "lmfmopt" && S.panel.section !== "lmfmagree") return;
+    S.panel.lmfmAgreeChecked = false; S.panel.lmfmTermsChecked = false;
+    S.panel.section = S.panel.lmfmUnder === "lmfm" ? "lmfm" : "hubs";
+    save(); render();
+    var b = document.getElementById(S.panel.section === "lmfm" ? "lmfm-continue" : "lmfm-banner-go");
+    if (b) b.focus();
   },
   /* Back from a page under LM as FM. */
   lmfmClose: function () {
@@ -10875,17 +10952,11 @@ var A = {
     S.panel.lmfm = blankPanel().lmfm;
     A.panelNav("hubs");
   },
-  lmfmCheck: function (v) {
-    S.panel.lmfm.agree = !!v;
-    var b = document.getElementById("lmfm-submit");
-    if (b) b.disabled = !v;
-    save();
-  },
   /* Each hub ticked goes to the Area Manager's desk as its own request, like an
      onboarding request, with the hub type, payout and hub code already fixed. */
   lmfmSubmit: function () {
     var hubs = lmfmPicked();
-    if (!hubs.length || !S.panel.lmfm.agree) return;
+    if (S.panel.section !== "lmfmopt" || !hubs.length) return;
     if (!S.adminRequests.length) S.adminRequests = seedAdminRequests();
     hubs.forEach(function (h) {
       var id;
@@ -10918,9 +10989,10 @@ var A = {
   },
   lmfmAgreeOpen: function (hubId) {
     if (lmfmStatus(hubById(hubId)) !== "agree") return;
+    lmfmPopOver();
     S.screen = "panel"; S.panel.section = "lmfmagree"; S.panel.lmfmHub = hubId;
     S.panel.lmfmAgreeChecked = false; S.panel.lmfmTermsChecked = false; S.panel.bellOpen = false;
-    save(); render(); toTop();
+    save(); render(); lmfmPopFocus();
   },
   lmfmAgreeCheck: function (v) {
     S.panel.lmfmAgreeChecked = !!v;
@@ -12015,11 +12087,15 @@ function lmfmPatchPicks() {
 /* LM as FM activation, one run per hub. Tests force success or failure from the
    simulator instead of waiting. */
 var lmfmTimers = {};
+/* The page a popup opens over: the LM as FM page if the captain is on it. */
+function lmfmPopOver() { S.panel.lmfmUnder = S.panel.section === "lmfm" ? "lmfm" : "hubs"; }
+function lmfmPopFocus() { var el = document.getElementById("lmfm-pop"); if (el) el.focus({ preventScroll:true }); }
 function lmfmStartActivation(h) {
   var r = lmfmReq(h);
   h.lmfm.agreedOn = fmtDay(new Date());
   h.lmfm.card = lmfmCard(r);
   h.lmfm.termsAgreed = RATE_TERMS_VERSION;
+  h.lmfm.agreedWith = FM_ENTITY;          // the FM consent, separate from the LM agreement
   h.lmfm.act = { status:"running", done:{}, failed:false };
   if (r) r.agreedOn = h.lmfm.agreedOn;
 }
@@ -12838,8 +12914,17 @@ function bindPanel() {
         el.addEventListener("click", function () { A[b[1]](el.getAttribute(b[0])); });
       });
     });
-  on("lmfm-agree", "change", function (e) { A.lmfmCheck(e.target.checked); });
-  on("lmfm-cancel", "click", A.lmfmClose);
+  on("lmfm-cancel", "click", A.lmfmPopClose);
+  on("lmfm-x", "click", A.lmfmPopClose);
+  on("lmfm-scrim", "click", function (e) { if (e.target.id === "lmfm-scrim") A.lmfmPopClose(); });
+  on("lmfm-scrim", "keydown", function (e) { if (e.key === "Escape") A.lmfmPopClose(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-listen]"), function (el) {
+    el.addEventListener("click", function () {
+      var on = el.getAttribute("aria-pressed") !== "true";
+      el.setAttribute("aria-pressed", String(on));
+      el.querySelector("span").textContent = on ? LISTEN_ON_TEXT : LISTEN_TEXT;
+    });
+  });
   on("lmfm-submit", "click", A.lmfmSubmit);
   on("lmfm-banner-go", "click", A.lmfmGo);
   on("lmfm-back", "click", A.lmfmClose);

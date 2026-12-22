@@ -529,14 +529,13 @@ carries the most urgent thing:
 Apart from the single rate card, the button opens the **LM as FM** page: every live LM hub, grouped
 by Needs your action, Opt in, In progress and Live. The captain ticks one or several hubs to opt in,
 Non-GST hubs included, whatever the others are waiting for. A captain with a single LM hub skips this
-page. The opt-in page then explains the extra income (the hub's pilots pick up from sellers nearby
-between delivery runs, with their own capacity so pickups don't use the delivery allocation),
-shows the potential rate card in each hub's city (the LM as FM ceilings, as "up to" rates, with no
-touchpoint rate: on an LM as FM hub the touchpoint rate goes to the pilots, so no captain view of
-an LM as FM rate card shows one), and
-says the rate card is subject to the Area Manager's approval and the request to the Area
-Manager's and Cluster Head's. The captain ticks one agreement naming every hub, and each hub goes
-as its own request.
+page.
+
+Opting in is then a popup over the page they are on, kept short on purpose: three value props (earn
+up to the city's top LM as FM rate per shipment, use the pilots you already have, no change to your
+LM work), **Listen in Hindi**, a video, and the three steps that follow. The rate card and the terms
+wait for the consent step. One line says the Area Manager sets the final rates and they can be
+lower. Sending needs no tick, since nothing is agreed to yet, and each hub goes as its own request.
 
 Personal, KYC, hub and background details are already on file from the LM onboarding, so
 nothing is asked again. The request goes to the Area Manager's desk like an onboarding
@@ -554,10 +553,12 @@ Then the Cluster Head, and BizFin above the ceiling, as for an onboarding reques
 sends-back included. The Cluster Head's review is shorter than an onboarding's: the captain
 already runs the hub, so there is no interview and no rating, only the read-only rate card and a
 reason for sending it back. Once approved, the captain opens
-**FM rate card and agreement** from the My Hubs banner or the LM as FM page, one hub at a time. The hub card only shows the status. The page shows the tentative rate card they saw
-when they asked (kept with the request)
-beside the one the Area Manager set, then the same legal terms and conditions as a rate card
-update, scoped to FM pickups at the hub, and two acceptances, the rate card and the terms, as in FM onboarding's Agreements. Agreeing opens
+**Review and agree**, also a popup, from the My Hubs banner or the LM as FM page, one hub at a time.
+The hub card only shows the status. The popup has the rate card the Area Manager set, a line with
+the "up to" rate they were shown when they asked, four key terms starting with no change to LM work,
+and the full terms behind **Read full terms**. FM is run by **Meesho Limited** and LM by **VTPL**,
+two legal entities, so the FM terms are a separate consent with Meesho Limited, and the LM agreement
+with VTPL doesn't change. There are two ticks, the rate card and the FM terms. Agreeing opens
 **FM activation**, the same screen as FM onboarding's activation, with three
 steps: **Hub profile update**, **Partner ID** and **Agreements** ("Your signed agreements are
 saved."). The steps run one after another; a failure pauses activation at that step, and
@@ -566,6 +567,12 @@ or paused, with **View activation** to open it, and the request shows the same s
 admins. What each step does behind the scenes is not shown to anyone: the hub profile update
 covers the FM configurations in AutoDML and OpsTech and the FM carting design's fm-mm mapping;
 the Partner ID is a new role ID for the captain's FM work.
+
+An optional **FM training** card, linking to a YouTube video, is on the activation screen, on the
+LM as FM page and in the go-live note on the hub card. It never holds up going live.
+
+Placeholders until the real ones arrive: the Hindi audio (the button only switches on and off), the
+YouTube link (`FM_VIDEO_URL`), and the key terms (`LMFM_KEY_TERMS`, for Legal to confirm).
 
 Once activation finishes, the screen shows the hub's new Partner ID, and the hub is listed as
 **LM + FM**, shows its FM rate card, takes rate card updates like any FM hub, and the captain
@@ -1040,7 +1047,7 @@ build from.
 npm install && npm test
 ```
 
-**2324 assertions across 42 groups:**
+**2391 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1295,16 +1302,16 @@ npm install && npm test
    with a note, the in-progress hub gone and their account and live hubs untouched
 42. **LM as FM**: one opt-in banner on My Hubs while an active LM hub can opt in, and nothing in
    Edit hub details; its button going to the LM as FM page, which offers only those hubs; the
-   opt-in page's opportunity, Bengaluru's LM as FM ceilings, the Area Manager disclaimer and
-   the approvals, with Send request waiting on the tick; the request reaching the Area Manager
+   opt-in popup's three value props, top Bengaluru rate, Hindi audio button, video and Area
+   Manager line, with no rate card table, closed by Not now or Escape; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
    the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
    hub type or payout on the rate card; the Cluster Head approving to the captain with no
    interview or rating; no touchpoint rate in any captain view; the banner turning into the rate
    card one, with the hub card showing only the status, and back after; the captain seeing the
-   tentative rate card beside the Area Manager's, and the terms, and agreeing only with both
-   ticks, which opens FM activation with its three steps and none of
-   the systems behind them named; a failure that pauses it, shown on the hub card and the
+   Area Manager's rate card in a popup, the key terms, the full terms behind a link, and a consent
+   with Meesho Limited apart from the LM agreement with VTPL, agreeing only with both ticks,
+   which opens FM activation with its three steps, the optional training and none of the systems behind them named; a failure that pauses it, shown on the hub card and the
    request, and a resume that finishes it with a Partner ID; the hub going LM + FM with its rate
    card and the go-live pointers, kept across a reload; an Area Manager rejection the captain
    acknowledges and can ask again after; the admin panel's simulator taking an above-ceiling
