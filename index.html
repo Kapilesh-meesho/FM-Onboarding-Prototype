@@ -1278,7 +1278,7 @@ img{max-width:100%}
 .hub-brand span{font-size:11px;font-weight:500;color:#8e96a3;line-height:16px}
 
 .hub-main{flex:1;min-width:0;padding:28px 32px 60px}
-.hub-wrap{max-width:800px}
+.hub-wrap{width:100%}
 .crumbs{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:12px;line-height:16px}
 .crumbs b{color:var(--ink);font-weight:600}
 .crumbs .sep{margin:0 8px;color:#c3c9d4}
@@ -5610,7 +5610,7 @@ function panelLmfmOpt() {
   }
   var city = lmfmCity(h), agree = S.panel.lmfm.agree;
   return head +
-    '<div class="pcard lmfm-page" style="max-width:760px" data-testid="lmfm-opt-page"><div style="padding:24px 24px">' +
+    '<div class="pcard lmfm-page" data-testid="lmfm-opt-page"><div style="padding:24px 24px">' +
     '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:8px;line-height:24px">' +
       'Earn more with FM pickups</b>' +
     '<p style="margin:0 0 20px;font-size:13px;color:var(--muted);line-height:20px">Your pilots already cover ' +
@@ -5789,7 +5789,7 @@ function panelLmfmAgree() {
   var rateOkd = S.panel.lmfmAgreeChecked, termsOk = S.panel.lmfmTermsChecked;
   var tentative = h.lmfm.potential || lmfmPotentialCard(h);
   return crumbs + '<h2 class="hub-h1">' + back + 'FM rate card and agreement</h2>' +
-    '<div class="pcard" style="max-width:760px" data-testid="lmfm-agree-page"><div style="padding:24px 24px">' +
+    '<div class="pcard" data-testid="lmfm-agree-page"><div style="padding:24px 24px">' +
       '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
       '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:16px;line-height:24px">' +
         esc(h.name) + '</b>' +
@@ -5876,7 +5876,7 @@ function panelLmfmAct() {
       '<div class="tl">' + fan + '</div>';
   }
   return crumbs + '<h2 class="hub-h1">' + back + 'FM activation</h2>' +
-    '<div class="pcard" style="max-width:760px" data-testid="lmfm-act-page"><div style="padding:24px 24px">' +
+    '<div class="pcard" data-testid="lmfm-act-page"><div style="padding:24px 24px">' +
       '<span class="hcode" style="display:inline-block;margin-bottom:12px">Hub ' + esc(h.code) + '</span>' +
       inner +
     '</div></div>';
@@ -6092,7 +6092,7 @@ function panelRateAgree() {
         esc(u.byPhone) + '</a>.</p>';
   return crumbs +
     '<h2 class="hub-h1"><button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>Rate card update</h2>' +
-    '<div class="pcard" style="max-width:760px" data-testid="rate-update"><div style="padding:24px 24px">' +
+    '<div class="pcard" data-testid="rate-update"><div style="padding:24px 24px">' +
       '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(u.hubCode) + '</span>' +
       '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:16px;line-height:24px">' + esc(u.hubName) + '</b>' +
       body +
@@ -6135,7 +6135,7 @@ function panelRateHistory() {
   }).join("");
   return crumbs +
     '<h2 class="hub-h1"><button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>Rate card history</h2>' +
-    '<div class="pcard" style="max-width:760px" data-testid="rate-history"><div style="padding:24px 24px">' +
+    '<div class="pcard" data-testid="rate-history"><div style="padding:24px 24px">' +
       '<span class="hcode" style="display:inline-block;margin-bottom:8px">Hub ' + esc(h.code) + '</span>' +
       '<b style="display:block;font-size:17px;color:var(--ink);margin-bottom:4px;line-height:24px">' + esc(h.name) + '</b>' +
       '<p style="margin:0 0 16px;font-size:12px;color:var(--muted);line-height:16px">All rate cards for this hub and when each one applied. Each day is paid at the rates active that day.</p>' +
@@ -6306,7 +6306,7 @@ function panelAddHub() {
       '<span class="sep">›</span><b>Add new hub</b></div>' +
     '<h2 class="hub-h1"><button id="hub-back-hubs"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 7l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>Add a new hub</h2>' +
 
-    '<div class="pcard" style="max-width:520px"><div style="padding:24px 24px">' +
+    '<div class="pcard"><div style="padding:24px 24px">' +
       '<div style="margin-bottom:24px">' +
         '<span style="display:block;font-size:11px;font-weight:700;color:var(--cyan-label);' +
           'margin-bottom:8px;line-height:16px">Role for this hub</span>' +
