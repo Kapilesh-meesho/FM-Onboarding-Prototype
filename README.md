@@ -556,8 +556,11 @@ request, tagged **LM as FM**, with the hub's own code. Every request on the admi
 a tag against its request ID, in the list and on the request: **New FM** for a new FM hub's
 onboarding, **LM as FM** for a converting LM hub.
 
-- **Infra check**: the same nine hard gates. Max vehicle size is an input the Area Manager
-  fills in, not a review of a size the captain declared.
+- **Infra check**: only what LM onboarding didn't check. Five hard gates: fire extinguisher,
+  scanner / handheld devices, scan table, scan stand and power backup. CCTV, computer and internet,
+  printer, address, vehicle access, the visit details, floor area and landmark are skipped
+  (`LM_CHECKED`). Max vehicle size is an input the Area Manager fills in, not a review of a size
+  the captain declared.
 - **Carting design**: FMSC and FMCDs as usual. Onboarding type is disabled: it's not a new
   onboarding.
 - **Rate card**: no hub type or payout type to pick. Both are fixed: LM as FM, Combined.
@@ -1060,7 +1063,7 @@ build from.
 npm install && npm test
 ```
 
-**2412 assertions across 42 groups:**
+**2416 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1318,7 +1321,7 @@ npm install && npm test
    opt-in popup's three value props, top Bengaluru rate, Hindi audio button, video and Area
    Manager line, with no rate card table, closed by Not now or Escape; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
-   the same nine gates and a vehicle size the Area Manager enters; onboarding type disabled; no
+   only the five FM gates, no visit fields, and a vehicle size the Area Manager enters; onboarding type disabled; no
    hub type or payout on the rate card; the Cluster Head approving to the captain with no
    interview or rating; no touchpoint rate in any captain view; the banner turning into the rate
    card one, with the hub card showing only the status, and back after; the captain seeing the

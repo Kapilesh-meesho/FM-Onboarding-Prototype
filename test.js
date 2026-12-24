@@ -6310,14 +6310,21 @@ async function testLmAsFm() {
   click(doc, "lmfm-continue");
   click(doc, "lmfm-cancel");
 
-  /* --- the Area Manager: same checklist, vehicle size entered --- */
+  /* --- the Area Manager: only the FM checks, vehicle size entered --- */
   asAdmin("am");
   check(sel(doc, '[data-apopen="' + r.id + '"]').closest("tr").querySelector('[data-testid="ap-lmfm-tag"]') !== null,
         "the Area Manager's list tags it LM as FM");
   A.adminOpen(r.id);
   check(exists(doc, '[data-testid="ap-lmfm-note"]'), "the context says it's a live LM hub");
-  eq([...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))].length, 9,
-     "the same nine hard gates");
+  eq([...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))],
+     ["fire", "scanner", "scanTable", "scanStand", "power"],
+     "only the FM hard gates: CCTV, computer, printer and address were checked for LM");
+  check(!["am-date", "am-by", "am-floor", "am-landmark"].some(id => exists(doc, "#" + id)),
+        "no visit date, visitor, floor area or landmark to fill in again");
+  check(exists(doc, '[data-testid="am-lm-checked"]'), "and the page says what LM onboarding already checked");
+  check(txt(doc).indexOf("6. Max. vehicle size") >= 0, "the vehicle size follows as number 6");
+  clickSel(doc, '[data-gate="scanner"][data-val="no"]');
+  check(exists(doc, "#ap-reject"), "a failed FM gate still means rejection");
   check(exists(doc, '[data-testid="am-vehicle-input"]') && !exists(doc, "[data-vehreview]"),
         "max vehicle size is an input, not a review of a declared size");
   [...new Set([...doc.querySelectorAll("[data-gate]")].map(b => b.getAttribute("data-gate")))]

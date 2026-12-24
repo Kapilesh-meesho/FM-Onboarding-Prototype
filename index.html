@@ -5092,7 +5092,7 @@ var AM_MAP_HINT = "Tap the map to move the pin, or paste a Google Maps link. Sav
    it a send-back would land the AM on an empty checklist instead of the rate
    card they are being asked to revise. */
 function apAmReviewed(r, am) {
-  AM_GATES.forEach(function (x) { r.am.gates[x.id] = true; });
+  amGatesOf(r).forEach(function (x) { r.am.gates[x.id] = true; });
   r.am.vehicleReview = true;
   r.am.done = true;
   if (am) Object.assign(r.am, am);           // anything else the AM did on the visit
@@ -6857,6 +6857,14 @@ var AM_GATES = [
   { id:"address",   label:"Address matches submitted" }
 ];
 
+/* A live LM hub passed these when it was onboarded for LM, along with its visit
+   details, floor area, landmark and vehicle access, so an LM as FM request isn't
+   checked for them again. Only the FM checks are left. */
+var LM_CHECKED = ["cctv", "computer", "printer", "address"];
+function amGatesOf(r) {
+  return r.kind === "lmfm" ? AM_GATES.filter(function (x) { return LM_CHECKED.indexOf(x.id) < 0; }) : AM_GATES;
+}
+
 /* The vehicle review is settled once it passes, or once it fails and the AM has
    set a corrected size. */
 function amVehicleSettled(r) {
@@ -6873,7 +6881,7 @@ function amEffectiveVehicle(r) {
 /* The infra check passes once every hard gate is Yes and the vehicle review is
    settled. Only then does the rate card open. */
 function amInfraReady(r) {
-  return AM_GATES.every(function (x) { return r.am.gates[x.id] === true; }) &&
+  return amGatesOf(r).every(function (x) { return r.am.gates[x.id] === true; }) &&
          amVehicleSettled(r) && (!r.noGst || r.noGst.decision === "approved");
 }
 function amRateReady(r) {
@@ -6888,11 +6896,11 @@ function apAmDetail(r) {
 
 /* Page 1 — the facility itself. */
 function apAmInfraPage(r) {
-  var a = r.am, g = r.am.gates;
-  var gateFailed = AM_GATES.some(function (x) { return g[x.id] === false; });
+  var a = r.am, g = r.am.gates, list = amGatesOf(r), lmfm = r.kind === "lmfm";
+  var gateFailed = list.some(function (x) { return g[x.id] === false; });
   var ready = amInfraReady(r);
 
-  var gates = AM_GATES.map(function (x, i) {
+  var gates = list.map(function (x, i) {
     return '<div class="ap-gate"><div><b>' + (i + 1) + '. ' + x.label + '</b><span>Hard gate</span></div>' +
       '<div class="yn">' +
         '<button class="yes' + (g[x.id] === true ? ' on' : '') + '" data-gate="' + x.id + '" data-val="yes">Yes</button>' +
@@ -6909,7 +6917,7 @@ function apAmInfraPage(r) {
     '<div class="ap-gate" data-testid="am-vehicle-review" style="align-items:flex-start;' +
       'flex-direction:column;gap:12px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%">' +
-        '<div><b>' + (AM_GATES.length + 1) + '. Max. vehicle size review</b>' +
+        '<div><b>' + (list.length + 1) + '. Max. vehicle size review</b>' +
           '<span>' + esc(reviewSub) + '</span></div>' +
         '<div class="yn">' +
           '<button class="yes' + (a.vehicleReview === true ? ' on' : '') + '" data-vehreview="yes">Pass</button>' +
@@ -6926,10 +6934,10 @@ function apAmInfraPage(r) {
     '</div>';
 
   /* An LM hub never declared a vehicle size for FM linehaul: the Area Manager enters it. */
-  if (r.kind === "lmfm") {
+  if (lmfm) {
     vehicleRow = '<div class="ap-gate" data-testid="am-vehicle-input" style="align-items:flex-start;' +
         'flex-direction:column;gap:12px">' +
-      '<div><b>' + (AM_GATES.length + 1) + '. Max. vehicle size</b>' +
+      '<div><b>' + (list.length + 1) + '. Max. vehicle size</b>' +
         '<span>Enter the largest vehicle that can reach the hub for FM linehaul.</span></div>' +
       '<div style="width:100%">' + vehicleField(a.maxVehicle || "", null) + '</div>' +
     '</div>';
@@ -6938,7 +6946,7 @@ function apAmInfraPage(r) {
   var ng = r.noGst, gstRow = !ng ? '' :
     '<div class="ap-gate" data-testid="am-nogst" style="align-items:flex-start;flex-direction:column;gap:12px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%">' +
-        '<div><b>' + (AM_GATES.length + 2) + '. Continuing without GST</b>' +
+        '<div><b>' + (list.length + 2) + '. Continuing without GST</b>' +
           '<span>The captain has no GSTIN · ' + esc(ng.reason) + ' · declared ' + esc(ng.on) + '</span></div>' +
         '<div class="yn">' +
           '<button class="yes' + (ng.decision === "approved" ? ' on' : '') + '" data-nogst="yes">Approve</button>' +
@@ -6955,16 +6963,8 @@ function apAmInfraPage(r) {
           'GSTIN.</span>') +
     '</div>';
 
-  var left = '<div class="ap-panel">' +
-    '<div class="ph"><div>' +
-      '<span class="hubcode" data-testid="am-hubcode">Hub code ' +
-        esc(r.hubCode || "-") + '</span>' +
-      '<b>Area Manager infra check</b>' +
-      '<span>Any failed hard gate requires rejection. Floor area is AM-entered value.</span></div>' +
-      (gateFailed ? '<span class="st red">Hard gate failed</span>'
-        : (ready ? '<span class="st green">Infra check passed</span>'
-                 : '<span class="st grey">In progress</span>')) + '</div>' +
-    '<div class="ap-form">' +
+  /* The visit's own details: an LM hub's are on file from its LM onboarding. */
+  var visit =
       '<div class="grid2">' +
         '<div class="fl"><label>Visit date</label><div class="box">' +
           '<input id="am-date" value="' + esc(a.visitDate) + '"></div></div>' +
@@ -6978,7 +6978,22 @@ function apAmInfraPage(r) {
           '<input id="am-floor" inputmode="numeric" value="' + esc(a.floor) + '"></div></div>' +
         '<div class="fl"><label>Landmark</label><div class="box">' +
           '<input id="am-landmark" value="' + esc(a.landmark) + '"></div></div>' +
-      '</div>' +
+      '</div>';
+
+  var left = '<div class="ap-panel">' +
+    '<div class="ph"><div>' +
+      '<span class="hubcode" data-testid="am-hubcode">Hub code ' +
+        esc(r.hubCode || "-") + '</span>' +
+      '<b>Area Manager infra check</b>' +
+      '<span>Any failed hard gate requires rejection.' + (lmfm ? '' : ' Floor area is AM-entered value.') + '</span></div>' +
+      (gateFailed ? '<span class="st red">Hard gate failed</span>'
+        : (ready ? '<span class="st green">Infra check passed</span>'
+                 : '<span class="st grey">In progress</span>')) + '</div>' +
+    '<div class="ap-form">' +
+      (lmfm
+        ? '<div class="notice info" data-testid="am-lm-checked"><b>Already checked at LM onboarding</b>' +
+          'CCTV, computer and internet, printer, address, vehicle access, floor area and landmark.</div>'
+        : visit) +
       gates + vehicleRow + gstRow +
       '<div class="pnote" style="margin-top:16px"><span>ⓘ</span><span>Please ensure you have drawn ' +
         'the polygon on Atlas and that the central team has completed all mandatory checks.</span></div>' +
@@ -6994,7 +7009,8 @@ function apAmInfraPage(r) {
     '</div></div>';
 
   return '<h2>AM verification · step 1 of 3 · infra check</h2>' +
-    '<p class="lede">Infra checklist is full-page and scoped only to facility verification.</p>' +
+    '<p class="lede">' + (lmfm ? 'Only the checks FM pickups need.'
+      : 'Infra checklist is full-page and scoped only to facility verification.') + '</p>' +
     '<div class="ap-detail"><div class="dl">' + left + '</div>' +
     '<div class="dr">' + apContext(r) + apSla(r, "AM SLA", "72h SLA from hub code creation") + '</div></div>';
 }
@@ -11153,7 +11169,7 @@ var A = {
       S.admin.selected = keep; S.admin.toast = "";
     };
     if (r.stage === "am" && (step === "am-ok" || step === "am-over")) {
-      AM_GATES.forEach(function (x) { r.am.gates[x.id] = true; });
+      amGatesOf(r).forEach(function (x) { r.am.gates[x.id] = true; });
       r.am.maxVehicle = (h && h.maxVehicle) || "2.2MT_4W_Bolero";
       Object.assign(r.design, { fmsc:"SSY", validated:true, sent:true, approved:true });
       r.rate.slabs = slabsFor(LMFM_TYPE, r.rate.slabs).map(function (sl, i) {
@@ -12672,7 +12688,7 @@ function paintSlabState() {
     if (nt) nt.textContent = apOverageText(r);
   }
 
-  var gatesPass = AM_GATES.every(function (x) { return r.am.gates[x.id] === true; });
+  var gatesPass = amGatesOf(r).every(function (x) { return r.am.gates[x.id] === true; });
   var ready = gatesPass && amVehicleSettled(r) && complete;
   var approve = document.getElementById("ap-approve");
   if (approve) {
