@@ -6232,7 +6232,7 @@ async function testLmAsFm() {
   quietBell(api);
   A.openPanel("hubs", "hubs");
 
-  /* --- the opt-in is a banner on My Hubs, not a button in Edit hub details --- */
+  /* --- while the banner is on, the opt-in is there and not in Edit hub details --- */
   const banner = () => sel(doc, '[data-testid="lmfm-banner"]');
   eq(doc.querySelectorAll('[data-testid="lmfm-banner"]').length, 1, "My Hubs shows one banner, though two LM hubs can opt in");
   check(banner().textContent.indexOf("Your pilots pick up from sellers between delivery runs") >= 0 &&
@@ -6240,7 +6240,7 @@ async function testLmAsFm() {
         "about using the hub's pilots for pickups and the extra income");
   eq($(doc, "lmfm-banner-go").textContent, "Opt in for LM as FM", "with the opt-in button inside it");
   clickSel(doc, '[data-hubedit="hub-beu"]');
-  check(sel(doc, '[data-testid="hub-edit"]').textContent.indexOf("LM as FM") < 0, "Edit hub details no longer offers it");
+  check(sel(doc, '[data-testid="hub-edit"]').textContent.indexOf("LM as FM") < 0, "while the banner is on, Edit hub details doesn't offer it");
   click(doc, "he-cancel");
   check(!H.canOptLmfm(hub("hub-kdg")), "an FM hub can't opt in");
   check(!H.canOptLmfm(hub("hub-jyp")), "nor can an inactive LM hub");
@@ -6652,13 +6652,94 @@ async function testLmAsFmHubs() {
   [api, s2, s3].forEach(x => x.stopTimers());
 }
 
+/* =========================================================================
+   42c. LM as FM banner config: on per hub, for a number of days
+   ====================================================================== */
+
+async function testLmAsFmBannerConfig() {
+  section("42c. LM as FM banner config: on per hub, for a number of days");
+  const { win, doc, api } = await boot();
+  const A = api.actions, H = api.helpers;
+  const hub = (id) => api.state.hubs.filter(h => h.id === id)[0];
+  const banner = () => sel(doc, '[data-testid="lmfm-banner"]');
+  const button = (id) => { clickSel(doc, '[data-hubedit="' + id + '"]');
+    const b = sel(doc, '[data-lmfmopt="' + id + '"]'); return b; };
+  devClick(doc, "as:existing"); login(doc); quietBell(api);
+  A.openPanel("hubs", "hubs");
+
+  /* --- the number of days --- */
+  const h = hub("hub-aqt"), N = H.LMFM_BANNER_DAYS;
+  const dayN = (n) => { h.lmfmCfg = { on:true, from:H.addDaysIso(H.todayIso(), 1 - n) }; return H.lmfmBanState(h); };
+  eq([dayN(1), dayN(N), dayN(N + 1)], ["on", "on", "ended"], "the banner is on from day 1 to the last day, and off the day after");
+  h.lmfmCfg = { on:false, from:H.todayIso() };
+  eq(H.lmfmBanState(h), "ended", "turning the config off early ends it too");
+
+  /* --- one hub's days over, the other's still running --- */
+  devClick(doc, "lmfmban:end:hub-aqt");
+  check(!!banner(), "one hub's days over: the banner stays for the other hub");
+  check(!button("hub-beu"), "whose Edit hub details has no opt-in button");
+  click(doc, "he-cancel");
+  check(!!button("hub-aqt"), "while the hub whose days are over has Opt for LM as FM there");
+  click(doc, "he-cancel");
+
+  /* --- no banner left: the button is the way in --- */
+  devClick(doc, "lmfmban:end:hub-beu");
+  check(!banner(), "every hub's days over: no banner");
+  button("hub-aqt");
+  type(doc, "he-area", "4800");
+  clickSel(doc, '[data-lmfmopt="hub-aqt"]');
+  eq([api.state.panel.section, api.state.panel.lmfm.hubIds], ["lmfmopt", ["hub-aqt"]], "the button opens the same popup, for that hub alone");
+  check(exists(doc, '[data-testid="lmfm-props"]'), "with the same value props");
+  click(doc, "lmfm-cancel");
+  check(!H.lmfmStatus(hub("hub-aqt")) && $(doc, "he-area").value === "4800", "Not now sends nothing and keeps the edits being made");
+  clickSel(doc, '[data-lmfmopt="hub-aqt"]');
+  click(doc, "lmfm-submit");
+  eq([api.state.panel.section, H.lmfmStatus(hub("hub-aqt")), H.lmfmStatus(hub("hub-beu"))], ["hubs", "review", null],
+     "sending it returns to My Hubs, with only that hub under review");
+  check(exists(doc, '[data-hub="hub-aqt"] [data-testid="lmfm-review"]'), "and its card says so");
+  check($(doc, "he-area").value === "4800" && !exists(doc, '[data-lmfmopt="hub-aqt"]'), "edits kept, the button gone");
+  click(doc, "he-cancel");
+
+  /* --- approved with no banner: agreed to from the hub card --- */
+  devClick(doc, "lmfm:am-ok:hub-aqt"); devClick(doc, "lmfm:ch-ok:hub-aqt");
+  check(!banner() && exists(doc, '[data-hub="hub-aqt"] [data-lmfmagree="hub-aqt"]'),
+        "its rate card approved: Review and agree is on the hub card, as the banner is off");
+  devClick(doc, "lmfmban:on:hub-aqt");
+  check(!!banner() && !exists(doc, '[data-hub="hub-aqt"] [data-lmfmagree="hub-aqt"]'), "with the banner on it is in the banner instead");
+  devClick(doc, "lmfmban:end:hub-aqt");
+  clickSel(doc, '[data-lmfmagree="hub-aqt"]');
+  eq(api.state.panel.section, "lmfmagree", "and it opens the same Review and agree popup");
+  setCheck(doc, "lmfm-agree-check", true); setCheck(doc, "lmfm-terms-check", true);
+  click(doc, "lmfm-agree-go");
+  eq(H.lmfmStatus(hub("hub-aqt")), "setup", "agreeing starts FM activation");
+
+  /* --- rejected, with no banner: asks again from the same button --- */
+  A.openPanel("hubs", "hubs");
+  button("hub-beu"); clickSel(doc, '[data-lmfmopt="hub-beu"]'); click(doc, "lmfm-submit");
+  check(!exists(doc, '[data-testid="hub-edit"]'), "with nothing edited, Edit hub details closes once sent");
+  devClick(doc, "lmfm:am-reject:hub-beu");
+  clickSel(doc, '[data-lmfmdismiss="hub-beu"]');
+  check(!!button("hub-beu"), "a rejection acknowledged, the button is back");
+  click(doc, "he-cancel");
+
+  /* --- never configured --- */
+  devClick(doc, "lmfmban:none:hub-beu");
+  check(!banner() && !button("hub-beu"), "a hub never configured has no banner and no button");
+  check(!H.canOptLmfm(hub("hub-beu")), "and can't opt in");
+  click(doc, "he-cancel");
+  devClick(doc, "lmfmban:on:hub-beu");
+  check(!!banner(), "turning its config on brings the banner");
+  api.stopTimers();
+  win.close();
+}
+
 /* ------------------------------------------------------------------ run --- */
 
 (async function run() {
   const t0 = Date.now();
   /* each group runs on its own — a harness error in one is reported and the
      rest still run */
-  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication, testLmAsFm, testLmAsFmHubs];
+  const groups = [testLM, testFMCombined, testFMAboveCeiling, testRoleIndependence, testValidation, testOtpFocusSurvivesCountdown, testAmTwoStrike, testCeilings, testDevPanel, testBulkPincodes, testHubFacilityInputs, testPhaseOrder, testBackAndPhoto, testCaptainHub, testAdminPanel, testCeilingEscalation, testCartingDesign, testFMCaptainCopy, testFMNoSplit, testCopyConsistency, testPincodesOnHub, testMapPin, testApiFailures, testGstVerification, testAmMapEdit, testHubEdits, testRateUpdates, testTypedHubPincode, testAmPortfolio, testAmDirectChanges, testSampleCaptains, testLeanAdmin, testMapPick, testCentralRates, testNoGst, testHierarchy, testSampleNotes, testNoEmDashes, testPanelDs, testCityRates, testAmRejectsApplication, testLmAsFm, testLmAsFmHubs, testLmAsFmBannerConfig];
   for (const g of groups) {
     try {
       await g();

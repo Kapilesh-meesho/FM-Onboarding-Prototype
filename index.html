@@ -3341,19 +3341,19 @@ function seedExistingCaptain() {
     makeHub({ id:"hub-aqt", code:"AQT", name:"Koramangala Hub", role:"LM",
               address:"Koramangala, Bengaluru", pincode:"560034", city:"Bengaluru, Karnataka",
               status:"active", gst:{ registered:true, gstin:"29ABCDE1234F1Z5" },
-              areaSqft:"4200", manpower:"14", maxVehicle:"7MT_20FT",
+              areaSqft:"4200", manpower:"14", maxVehicle:"7MT_20FT", lmfmCfg:{ on:true, from:todayIso() },
               mapLink:"https://maps.google.com/?q=12.9349,77.6251",
               activatedOn:"12 Jan 2026" }),
     makeHub({ id:"hub-beu", code:"BEU", name:"Indiranagar Hub", role:"LM",
               address:"Indiranagar, Bengaluru", pincode:"560038", city:"Bengaluru, Karnataka",
               status:"active", gst:{ registered:false, gstin:"" },
-              areaSqft:"3000", manpower:"9", maxVehicle:"2.2MT_4W_Bolero",
+              areaSqft:"3000", manpower:"9", maxVehicle:"2.2MT_4W_Bolero", lmfmCfg:{ on:true, from:todayIso() },
               mapLink:"https://maps.google.com/?q=12.9779,77.6413",
               activatedOn:"03 Mar 2026" }),
     makeHub({ id:"hub-jyp", code:"JYP", name:"HSR Layout Hub", role:"LM",
               address:"HSR Layout, Bengaluru", pincode:"560102", city:"Bengaluru, Karnataka",
               status:"inactive", gst:{ registered:true, gstin:"29ABCDE1234F1Z5" },
-              areaSqft:"2600", manpower:"7", maxVehicle:"1.5MT_4W_Dost",
+              areaSqft:"2600", manpower:"7", maxVehicle:"1.5MT_4W_Dost", lmfmCfg:{ on:true, from:todayIso() },
               mapLink:"https://maps.google.com/?q=12.9112,77.6480",
               activatedOn:"20 Nov 2025", deactivatedOn:"12 Apr 2026" }),
     makeHub({ id:"hub-kdg", code:"KDG", name:"Kudlu Gate Hub", role:"FM",
@@ -4369,7 +4369,11 @@ function load() {
     }
     next.profile = Object.assign(blankProfile(), parsed.profile || {});
     next.profile.bank = Object.assign(blankProfile().bank, (parsed.profile || {}).bank || {});
-    next.hubs = Array.isArray(parsed.hubs) ? parsed.hubs.map(function (h) { return makeHub(h); }) : [];
+    next.hubs = Array.isArray(parsed.hubs) ? parsed.hubs.map(function (h) {
+      /* a demo saved before the banner had a config keeps its banner */
+      if (h.role === "LM" && h.lmfmCfg === undefined) h.lmfmCfg = { on:true, from:todayIso() };
+      return makeHub(h);
+    }) : [];
     next.admin = Object.assign(blankAdmin(), parsed.admin || {});
     next.slabSettings = Object.assign(blankSlabSettings(), parsed.slabSettings || {});
     next.rateNotices = Array.isArray(parsed.rateNotices) ? parsed.rateNotices : [];
@@ -5557,7 +5561,8 @@ function bankEditBlock(bk) {
 
 /* LM as FM ---------------------------------------------------------------------
    A live LM hub can also run FM pickups: its pilots collect from sellers nearby
-   between delivery runs. The captain opts in from the banner on My Hubs; the Area Manager checks
+   between delivery runs. The captain opts in from the banner on My Hubs, or from Edit hub
+   details once the banner's days are over; the Area Manager checks
    the hub and prices it, the Cluster Head approves (BizFin too, above the
    ceiling), the captain agrees to the FM rate card, and FM activation sets the
    hub up.
@@ -5602,9 +5607,21 @@ function lmfmAct(h) {
   if (!h.lmfm.act) h.lmfm.act = { status:"running", done:{}, failed:false };
   return h.lmfm.act;
 }
-/* A live LM hub with nothing in flight can opt in. */
+/* The LM as FM banner is configured per hub: on or not, and for how many days
+   from the day it is turned on. "on" while those days run; "ended" once they are
+   over or the config is turned off, when the hub's card takes over from the
+   banner; "none" for a hub never configured, which isn't offered LM as FM. */
+var LMFM_BANNER_DAYS = 30;
+function lmfmBanState(h) {
+  var c = h && h.lmfmCfg;
+  if (!c || !c.from) return "none";
+  return c.on && todayIso() < addDaysIso(c.from, LMFM_BANNER_DAYS) ? "on" : "ended";
+}
+function lmfmBanOn(h) { return lmfmBanState(h) === "on"; }
+/* A configured live LM hub with nothing in flight can opt in: from the banner
+   while it is on, from Edit hub details after. */
 function canOptLmfm(h) {
-  return !!h && h.role === "LM" && h.status === "active" && !lmfmStatus(h);
+  return !!h && h.role === "LM" && h.status === "active" && !lmfmStatus(h) && lmfmBanState(h) !== "none";
 }
 function lmfmCity(h) { return cityKey(hubCity(h)) || "Bengaluru"; }
 /* The most the hub could earn per slab: the LM as FM ceilings in its city. This
@@ -5636,9 +5653,11 @@ var LMFM_ART = {
   tick:"data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiB2aWV3Qm94PSIwIDAgMjAgMjAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJzdWNjZXNzIj4KPGcgaWQ9IlVuaW9uIj4KPHBhdGggZD0iTTEzLjc3NTMgOC43NzUyOEMxNC4wMTk0IDguNTMxMiAxNC4wMTk0IDguMTM1NDcgMTMuNzc1MyA3Ljg5MTM5QzEzLjUzMTIgNy42NDczMSAxMy4xMzU1IDcuNjQ3MzEgMTIuODkxNCA3Ljg5MTM5TDkuMTY2NjcgMTEuNjE2MUw3LjEwODYxIDkuNTU4MDZDNi44NjQ1MyA5LjMxMzk4IDYuNDY4OCA5LjMxMzk4IDYuMjI0NzIgOS41NTgwNkM1Ljk4MDY1IDkuODAyMTQgNS45ODA2NSAxMC4xOTc5IDYuMjI0NzIgMTAuNDQxOUw4LjcyNDcyIDEyLjk0MTlDOC44NDE5MyAxMy4wNTkyIDkuMDAwOTEgMTMuMTI1IDkuMTY2NjcgMTMuMTI1QzkuMzMyNDMgMTMuMTI1IDkuNDkxNCAxMy4wNTkyIDkuNjA4NjEgMTIuOTQxOUwxMy43NzUzIDguNzc1MjhaIiBmaWxsPSIjNDNBOTJDIi8+CjxwYXRoIGQ9Ik0xNy41IDEwQzE3LjUgMTQuMTQyMSAxNC4xNDIxIDE3LjUgMTAgMTcuNUM1Ljg1Nzg2IDE3LjUgMi41IDE0LjE0MjEgMi41IDEwQzIuNSA1Ljg1Nzg2IDUuODU3ODYgMi41IDEwIDIuNUMxNC4xNDIxIDIuNSAxNy41IDUuODU3ODYgMTcuNSAxMFpNMTYuMjUgMTBDMTYuMjUgMTMuNDUxOCAxMy40NTE4IDE2LjI1IDEwIDE2LjI1QzYuNTQ4MjIgMTYuMjUgMy43NSAxMy40NTE4IDMuNzUgMTBDMy43NSA2LjU0ODIyIDYuNTQ4MjIgMy43NSAxMCAzLjc1QzEzLjQ1MTggMy43NSAxNi4yNSA2LjU0ODIyIDE2LjI1IDEwWiIgZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGZpbGw9IiM0M0E5MkMiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo="
 };
 /* Every hub runs on its own track: where one stands never holds up another. */
-/* The captain's live LM hubs, those already LM + FM included. */
+/* The captain's live LM hubs that are offered LM as FM or have asked for it,
+   those already LM + FM included. */
 function lmfmList() {
-  return S.hubs.filter(function (h) { return h.role === "LM" && h.status === "active"; });
+  return S.hubs.filter(function (h) {
+    return h.role === "LM" && h.status === "active" && (lmfmStatus(h) || lmfmBanState(h) !== "none"); });
 }
 function lmfmHubs() { return S.hubs.filter(canOptLmfm); }
 function lmfmReady() { return S.hubs.filter(function (h) { return lmfmStatus(h) === "agree"; }); }
@@ -5649,11 +5668,11 @@ function lmfmPicked() {
 function lmfmHubName(h) { return h.name + " (" + h.code + ")"; }
 function nHubs(n) { return n + (n === 1 ? " hub" : " hubs"); }
 
-/* The one LM as FM banner on My Hubs. It carries the most urgent thing: a rate
-   card to agree to, else hubs that can opt in. Nothing to do, no banner. Its
-   button is A.lmfmGo. */
+/* The one LM as FM banner on My Hubs, for the hubs whose banner is on. It carries
+   the most urgent thing: a rate card to agree to, else hubs that can opt in.
+   Nothing to do, no banner. Its button is A.lmfmGo. */
 function lmfmBanner() {
-  var ready = lmfmReady(), opt = lmfmHubs(), title, points, btn;
+  var ready = lmfmReady().filter(lmfmBanOn), opt = lmfmHubs().filter(lmfmBanOn), title, points, btn;
   var by = function (st) { return S.hubs.filter(function (h) { return lmfmStatus(h) === st; }).length; };
   if (ready.length) {
     var one = ready.length === 1;
@@ -5868,8 +5887,16 @@ function lmfmHubRows(h) {
       'Acknowledged</button></div>');
   }
   if (st === "agree") {
-    return row('FM rate card approved', 'Review and agree to it from the banner at the top of My Hubs.',
-      'Awaiting your agreement');
+    if (lmfmBanOn(h)) {
+      return row('FM rate card approved', 'Review and agree to it from the banner at the top of My Hubs.',
+        'Awaiting your agreement');
+    }
+    return '<div class="prow" data-testid="lmfm-agree"><div class="pl"><span class="k">FM pickups</span>' +
+      '<span class="v">FM rate card approved</span>' +
+      '<span class="s" style="font-size:11px;color:var(--muted);line-height:16px">Agree to it and we’ll set the ' +
+        'hub up for FM pickups.</span></div>' +
+      '<div class="pr"><button class="btn btn-primary" data-lmfmagree="' + esc(h.id) + '">Review and agree</button>' +
+      '</div></div>';
   }
   if (st === "setup") {
     var paused = lmfmAct(h).failed;
@@ -6349,6 +6376,14 @@ function hubEditBlock(h) {
     '<div style="display:flex;gap:12px;justify-content:flex-end">' +
       '<button class="btn btn-ghost" id="he-cancel">Cancel</button>' +
       '<button class="btn btn-primary" id="he-submit">Send to Area Manager</button></div>' +
+    /* the hub's LM as FM banner has run its days: this is where it opts in now */
+    (canOptLmfm(h) && !lmfmBanOn(h)
+      ? '<div class="prow" data-testid="lmfm-opt" style="margin:20px -20px -20px;padding:16px 20px;' +
+          'border-top:1px solid var(--line-soft)"><div class="pl"><span class="k">FM pickups</span>' +
+          '<span class="v">Earn more by having your pilots pick up from sellers nearby</span></div>' +
+          '<div class="pr"><button class="btn btn-ghost" data-lmfmopt="' + esc(h.id) + '">' +
+          'Opt for LM as FM</button></div></div>'
+      : '') +
   '</div>';
 }
 var HE_MAP_HINT = "Tap the map to move the pin, or paste a Google Maps link. The pin must be inside the pincode above.";
@@ -10906,7 +10941,7 @@ var A = {
   /* The banner's button. With one thing to do it goes straight there; otherwise
      the LM as FM page has every hub. */
   lmfmGo: function () {
-    var ready = lmfmReady(), opt = lmfmHubs();
+    var ready = lmfmReady().filter(lmfmBanOn), opt = lmfmHubs().filter(lmfmBanOn);
     if (ready.length === 1 && !opt.length) { A.lmfmAgreeOpen(ready[0].id); return; }
     if (lmfmList().length === 1 && opt.length) { S.panel.lmfm.hubIds = [opt[0].id]; A.lmfmContinue(); return; }
     A.lmfmListOpen();
@@ -10937,13 +10972,25 @@ var A = {
     S.screen = "panel"; S.panel.section = "lmfmopt"; S.panel.bellOpen = false;
     save(); render(); lmfmPopFocus();
   },
+  /* Opt for LM as FM in Edit hub details: the same popup, for that hub alone.
+     The edit form stays as it was underneath. */
+  lmfmOptCard: function (hubId) {
+    if (!canOptLmfm(hubById(hubId))) return;
+    S.panel.lmfm = { hubIds:[hubId], sent:[], card:hubId };
+    S.panel.lmfmUnder = "hubs"; S.panel.section = "lmfmopt"; S.panel.bellOpen = false;
+    save(); render(); lmfmPopFocus();
+  },
   /* A popup closed: back to the page under it, with the ticks kept. */
   lmfmPopClose: function () {
     if (S.panel.section !== "lmfmopt" && S.panel.section !== "lmfmagree") return;
+    var from = S.panel.section === "lmfmagree" ? '[data-lmfmagree="' + S.panel.lmfmHub + '"]'
+             : S.panel.lmfm.card ? '[data-lmfmopt="' + S.panel.lmfm.card + '"]' : "";
     S.panel.lmfmAgreeChecked = false; S.panel.lmfmTermsChecked = false;
+    if (S.panel.lmfm.card) S.panel.lmfm = blankPanel().lmfm;
     S.panel.section = S.panel.lmfmUnder === "lmfm" ? "lmfm" : "hubs";
     save(); render();
-    var b = document.getElementById(S.panel.section === "lmfm" ? "lmfm-continue" : "lmfm-banner-go");
+    var b = (from && document.querySelector(from)) ||
+      document.getElementById(S.panel.section === "lmfm" ? "lmfm-continue" : "lmfm-banner-go");
     if (b) b.focus();
   },
   /* Back from a page under LM as FM. */
@@ -10973,6 +11020,16 @@ var A = {
       S.adminRequests.unshift(r);
       h.lmfm = { reqId:id, submittedOn:fmtDay(new Date()), potential:lmfmPotentialCard(h) };
     });
+    if (S.panel.lmfm.card) {
+      /* back on the hub's card, which now shows the request; edits not yet sent are kept */
+      var ed = S.panel.hubEdit, was = hubDetailsOf(hubs[0]);
+      if (ed.draft && !HUB_EDIT_FIELDS.some(function (f) { return was[f.id] !== ed.draft[f.id]; })) {
+        S.panel.hubEdit = blankPanel().hubEdit;
+      }
+      S.panel.lmfm = blankPanel().lmfm;
+      A.panelNav("hubs");
+      return;
+    }
     A.lmfmClose();
     if (S.panel.section !== "lmfm") return;
     S.panel.lmfm.sent = hubs.map(function (h) { return h.id; });
@@ -11059,6 +11116,14 @@ var A = {
     h.rateCards = [];
     addVersion(h, { slabs:h.lmfm.card.slabs, touchpoint:h.lmfm.card.touchpoint, category:LMFM_TYPE,
                     source:"onboarding", effectiveFrom:todayIso(), publishedOn:todayIso() });
+    save(); render();
+  },
+  /* Simulated: the hub's banner config, on from today, its days over, or never set. */
+  lmfmBanSim: function (step, hubId) {
+    var h = hubById(hubId);
+    if (!h) return;
+    h.lmfmCfg = step === "on" ? { on:true, from:todayIso() }
+      : step === "end" ? { on:true, from:addDaysIso(todayIso(), -LMFM_BANNER_DAYS) } : null;
     save(); render();
   },
   /* Simulated desks for the dev panel: the Area Manager, Cluster Head and
@@ -12907,7 +12972,7 @@ function bindPanel() {
     el.addEventListener("click", function () { A.amChangeDismiss(el.getAttribute("data-amdismiss")); });
   });
   /* LM as FM */
-  [["data-lmfmdismiss", "lmfmDismiss"], ["data-lmfmagree", "lmfmAgreeOpen"],
+  [["data-lmfmopt", "lmfmOptCard"], ["data-lmfmdismiss", "lmfmDismiss"], ["data-lmfmagree", "lmfmAgreeOpen"],
    ["data-lmfmact", "lmfmActOpen"]]
     .forEach(function (b) {
       Array.prototype.forEach.call(document.querySelectorAll("[" + b[0] + "]"), function (el) {
@@ -13136,7 +13201,7 @@ function devActions() {
         '<p class="dnone">Or sign in to the admin panel as the Area Manager and decide it from ' +
         'the Hub edits tab.</p>' });
     }
-    groups = groups.concat(lmfmDevGroups(false));
+    groups = groups.concat(lmfmDevGroups(false), lmfmBanDevGroups());
     var gstEntry = (S.panel.gst.hubId && S.panel.gst.mode === "edit") ||
                    (S.panel.section === "addhub" && S.panel.addHub.choice === "new");
     if (gstEntry) groups.push(failGroup(["gst"]), vxGroup(VX_GST), gstRegistryGroup());
@@ -13300,7 +13365,7 @@ function lmfmDevGroups(inAdmin) {
     } else if (st === "agree") {
       title = "Captain · " + r.id;
       html = devBtn("Captain agrees to the FM rate card", "lmfm:agree" + arg, "ok") +
-        '<p class="dnone">Or the captain agrees from the banner in My Hubs.</p>';
+        '<p class="dnone">Or the captain agrees from My Hubs.</p>';
     } else if (st === "setup") {
       title = "FM activation · " + h.code;
       html = (lmfmAct(h).failed ? '' : devBtn("Force failure", "lmfm:fail" + arg, "bad")) +
@@ -13325,6 +13390,21 @@ function lmfmDevGroups(inAdmin) {
     });
   }
   return groups;
+}
+
+/* Dev panel: each live LM hub's banner config, until the hub is LM + FM. */
+function lmfmBanDevGroups() {
+  return S.hubs.filter(function (h) { return h.role === "LM" && h.status === "active" && !isLmfm(h); }).map(function (h) {
+    var st = lmfmBanState(h), b = function (step, label, kind) { return devBtn(label, "lmfmban:" + step + ":" + h.id, kind); };
+    return { title:"LM as FM banner · " + h.code, html:
+      (st === "on" ? "" : b("on", "Turn the banner on for " + LMFM_BANNER_DAYS + " days", "ok")) +
+      (st === "ended" ? "" : b("end", "End the banner days", "warn")) +
+      (st === "none" ? "" : b("none", "Config not enabled for this hub", "bad")) +
+      '<p class="dnone">' + (st === "on" ? "The banner is on until " +
+          esc(fmtIso(addDaysIso(h.lmfmCfg.from, LMFM_BANNER_DAYS - 1))) + "."
+        : st === "ended" ? "The banner is off. Opt for LM as FM is under Edit hub details."
+        : "Not enabled, so this hub shows no banner and no opt-in.") + '</p>' };
+  });
 }
 
 /* Dev panel: stand in for the desk an update is waiting on. */
@@ -13506,6 +13586,7 @@ function devDo(cmd) {
     case "bgv": A.bgvSet(arg); break;
     case "amapp": A.amRejectApp(); break;
     case "lmfm": A.lmfmSim(parts[1], parts.slice(2).join(":")); break;
+    case "lmfmban": A.lmfmBanSim(parts[1], parts.slice(2).join(":")); break;
     case "lmfmr": A.lmfmSimReq(parts[1], parts.slice(2).join(":")); break;
     case "nogst":
       if (arg === "gstin") A.amNoGstGstin();
@@ -13608,7 +13689,7 @@ if (typeof window !== "undefined") {
       vehUI: function () { return vehUI; },
       activeHub: activeHub, hubById: hubById, knownGstins: knownGstins,
       apById: apById, apRowsFor: apRowsFor, apVisibleRows: apVisibleRows,
-      lmfmStatus: lmfmStatus, lmfmReq: lmfmReq, canOptLmfm: canOptLmfm, isLmfm: isLmfm, lmfmAct: lmfmAct,
+      lmfmStatus: lmfmStatus, lmfmReq: lmfmReq, canOptLmfm: canOptLmfm, lmfmBanState: lmfmBanState, LMFM_BANNER_DAYS: LMFM_BANNER_DAYS, isLmfm: isLmfm, lmfmAct: lmfmAct,
       LMFM_FANOUT: LMFM_FANOUT, LMFM_TIPS: LMFM_TIPS,
       apCeiling: apCeiling, apWithinThreshold: apWithinThreshold, apHighestRate: apHighestRate,
       slabOverCeiling: slabOverCeiling, amInfraReady: amInfraReady, amRateReady: amRateReady,

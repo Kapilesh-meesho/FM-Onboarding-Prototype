@@ -526,6 +526,19 @@ carries the most urgent thing:
 | Any to agree to, and others can opt in | The same, plus how many more can opt in | Go to LM as FM |
 | Nothing to do | No banner; the hub cards show the status | |
 
+**The banner is configured per hub** (`lmfmCfg` on the hub): on or not, and it runs for
+`LMFM_BANNER_DAYS` days (30 here, a sample) from the day it is turned on, that day included. The
+banner only ever speaks for hubs whose banner is on. For each hub:
+
+| Banner config | Opt in | Review and agree |
+|---|---|---|
+| On, days still running | The My Hubs banner | The My Hubs banner |
+| Days over, or turned off early | **Opt for LM as FM**, at the end of the hub's **Edit hub details**, which opens the same popup for that hub | A button on the hub card |
+| Never enabled | Not offered | |
+
+A request already sent carries on whatever the banner does. In the Captain Hub, Simulate backend has
+an **LM as FM banner** group for each live LM hub: turn it on, end its days, or not enabled.
+
 Apart from the single rate card, the button opens the **LM as FM** page: every live LM hub, grouped
 by Needs your action, Opt in, In progress and Live. The captain ticks one or several hubs to opt in,
 Non-GST hubs included, whatever the others are waiting for. A captain with a single LM hub skips this
@@ -554,7 +567,7 @@ sends-back included. The Cluster Head's review is shorter than an onboarding's: 
 already runs the hub, so there is no interview and no rating, only the read-only rate card and a
 reason for sending it back. Once approved, the captain opens
 **Review and agree**, also a popup, from the My Hubs banner or the LM as FM page, one hub at a time.
-The hub card only shows the status. The popup has the rate card the Area Manager set, a line with
+The hub card only shows the status, unless the hub's banner is off, when it has the button. The popup has the rate card the Area Manager set, a line with
 the "up to" rate they were shown when they asked, four key terms starting with no change to LM work,
 and the full terms behind **Read full terms**. FM is run by **Meesho Limited** and LM by **VTPL**,
 two legal entities, so the FM terms are a separate consent with Meesho Limited, and the LM agreement
@@ -1047,7 +1060,7 @@ build from.
 npm install && npm test
 ```
 
-**2391 assertions across 42 groups:**
+**2412 assertions across 42 groups:**
 
 1. **LM Captain** — full 9-phase walk, hub code at submit, Oracle vendor ID, 6-target fan-out
 2. **FM Captain** — 7 phases, a within-ceiling card authored by the AM and approved by the
@@ -1301,7 +1314,7 @@ npm install && npm test
    bank account and GSTIN verifying again; and for a live captain adding a hub, back to My Hubs
    with a note, the in-progress hub gone and their account and live hubs untouched
 42. **LM as FM**: one opt-in banner on My Hubs while an active LM hub can opt in, and nothing in
-   Edit hub details; its button going to the LM as FM page, which offers only those hubs; the
+   Edit hub details while the banner is on; its button going to the LM as FM page, which offers only those hubs; the
    opt-in popup's three value props, top Bengaluru rate, Hindi audio button, video and Area
    Manager line, with no rate card table, closed by Not now or Escape; the request reaching the Area Manager
    tagged LM as FM, with the hub's own code, a fixed hub type and payout and no declared vehicle;
@@ -1323,6 +1336,10 @@ npm install && npm test
    for Review and agree; one banner throughout, counting two rate cards; several hubs in two cities
    sent at once as separate requests; one rejected without stopping the other; and a captain with a
    single LM hub skipping the LM as FM page
+   **Banner config**: on through its last day and off the day after, or when turned off early; one
+   hub's banner ending while another's runs; Opt for LM as FM then under Edit hub details, opening
+   the same popup and keeping edits not yet sent; Review and agree on the hub card with the banner
+   off; the button back after an acknowledged rejection; and no opt-in at a hub never configured
 
 Six notes on how the tests drive the app:
 
